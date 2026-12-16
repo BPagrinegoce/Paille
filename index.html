@@ -580,7 +580,7 @@ function gpsCtl(m){const C=L.control({position:'topleft'});C.onAdd=()=>{const b=
 function initMap(){
   if(!window.L){$('#map').innerHTML='<p class="empty">La carte ne peut pas se charger ici.</p>';return}
   try{satOn=localStorage.getItem('paille-fond')!=='plan'}catch(e){}
-  map=L.map('map',{zoomSnap:.5,maxZoom:18}).setView(HOME,9);map.attributionControl.setPrefix(false);
+  map=L.map('map',{zoomSnap:.5,maxZoom:18}).setView(HOME,9);map.attributionControl.setPrefix(false);keepView(map,'fournisseurs');
   const sat=new SatL({minNativeZoom:6,maxNativeZoom:14,maxZoom:18,bounds:L.latLngBounds([[47.5,-2.35],[50.1,2.05]]),attribution:'Photos aériennes © IGN'});
   const B=L.control({position:'topright'});B.onAdd=()=>{const w=L.DomUtil.create('div');w.style.cssText='display:flex;gap:6px';
     const b=L.DomUtil.create('button','btn s',w);b.style.background='var(--card)';
@@ -605,7 +605,10 @@ function initMap(){
   map.on('click',e=>{if(!S.placing)return;const f=F.find(x=>x.id===S.placing);S.placing=null;document.body.classList.remove('placing');$('#placeNote').hidden=true;
     if(f){put('fournisseurs',{...f,lat:+e.latlng.lat.toFixed(5),lon:+e.latlng.lng.toFixed(5)});toast('Position enregistrée pour '+f.nom)}});
 }
-let fitted=true;
+let fitted=true,pSaved=false;
+/* garde en mémoire (sur cet appareil) le dernier endroit et zoom de chaque carte */
+function keepView(m,k){let ok=false;try{const v=JSON.parse(localStorage.getItem('vue-'+k)||'null');if(v&&isFinite(v[0])&&isFinite(v[2])){m.setView([v[0],v[1]],v[2],{animate:false});ok=true}}catch(e){}
+  m.on('moveend',()=>{if(!m.getSize().x)return;const c=m.getCenter();try{localStorage.setItem('vue-'+k,JSON.stringify([+c.lat.toFixed(5),+c.lng.toFixed(5),m.getZoom()]))}catch(e){}});return ok}
 const ICONS={};
 const pinIcon=c=>ICONS[c]||(ICONS[c]=L.divIcon({className:'mk',iconSize:[26,36],iconAnchor:[13,35],popupAnchor:[0,-32],tooltipAnchor:[12,-20],
   html:`<svg width="26" height="36" viewBox="0 0 26 36" aria-hidden="true"><path d="M13 1C6.4 1 1 6.3 1 12.9c0 8.6 10.4 20.6 11.2 21.6a1 1 0 0 0 1.6 0C14.6 33.5 25 21.5 25 12.9 25 6.3 19.6 1 13 1z" fill="${c}" stroke="#072824" stroke-width="1.5"/><circle cx="13" cy="13" r="4.5" fill="#fff"/></svg>`}));
@@ -832,7 +835,7 @@ const PC={'blé':'#e3c24a','orge':'#9db04a'};
 const PS={andain:{c:'#e3c24a',l:'À moissonner'},presser:{c:'#E87539',l:'À presser'},barger:{c:'#3FA0D7',l:'À barger'},ramasser:{c:'#9B6BC7',l:'À ramasser'},termine:{c:'#74A255',l:'Terminé'}};
 const PSK=Object.keys(PS),stP=p=>PS[p.statut]?p.statut:'termine',NB={barger:['bottes','Nombre de bottes pressées'],ramasser:['bBarg','Nombre de bottes bargées'],termine:['bRam','Nombre de bottes ramassées']};const pSt=new Set();
 function initPMap(){if(pmap||!window.L)return;
-  pmap=L.map('pmap',{zoomSnap:.5,maxZoom:18}).setView(HOME,10);pmap.attributionControl.setPrefix(false);
+  pmap=L.map('pmap',{zoomSnap:.5,maxZoom:18}).setView(HOME,10);pmap.attributionControl.setPrefix(false);pSaved=keepView(pmap,'parcelles');
   new SatL({minNativeZoom:6,maxNativeZoom:14,maxZoom:18,bounds:L.latLngBounds([[47.5,-2.35],[50.1,2.05]]),attribution:'Photos aériennes © IGN'}).addTo(pmap);
   player=L.featureGroup().addTo(pmap);gpsCtl(pmap);
   const rl=L.layerGroup().addTo(pmap),rr=L.canvas({padding:.3});let rk=0;
@@ -1076,7 +1079,7 @@ function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='accueil';
   if(v==='accueil')drawAcc();
   if(v==='admin')drawAdm();
   if(v==='carte'&&map)setTimeout(()=>map.invalidateSize(),50);
-  if(v==='parcelles'){initPMap();setTimeout(()=>{if(pmap){pmap.invalidateSize();if(!pFit)fitP()}},60)}
+  if(v==='parcelles'){initPMap();setTimeout(()=>{if(pmap){pmap.invalidateSize();if(!pFit&&!pSaved)fitP()}},60)}
   if(v==='c-carte'){initCMap();setTimeout(()=>{if(cmap){cmap.invalidateSize();drawCMap()}},60)}}
 addEventListener('hashchange',route);
 function drawAcc(){const L=myRub();
@@ -1250,7 +1253,7 @@ $('#histCM').onclick=()=>{const m=CM.find(x=>x.id===cmEdit);if(m)openH('compost_
 
 const PLAN='https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 function initCMap(){if(cmap||!window.L)return;
-  cmap=L.map('cmap',{zoomSnap:.5,maxZoom:18}).setView(HOME,8);cmap.attributionControl.setPrefix(false);
+  cmap=L.map('cmap',{zoomSnap:.5,maxZoom:18}).setView(HOME,8);cmap.attributionControl.setPrefix(false);if(keepView(cmap,'compost'))cFit=true;
   const plan=L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}),sat=SatL();let on=false;try{on=localStorage.getItem('compost-fond')==='sat'}catch(e){}
   const B=L.control({position:'topright'});B.onAdd=()=>{const b=L.DomUtil.create('button','btn s');b.style.background='var(--card)';
     const set=()=>{b.textContent=on?'Fond : plan':'Fond : satellite IGN';if(on){plan.remove();sat.addTo(cmap)}else{sat.remove();plan.addTo(cmap)}};
@@ -1306,7 +1309,7 @@ async function start(){db=mkDb();$('#logout').hidden=false;setSync('Connexion…
   const got=new Set();const done=t=>{got.add(t);if(got.size>=want.size)setSync('Enregistré en ligne')};if(!want.size)setSync('');
   if(want.has('fournisseurs'))db.collection('fournisseurs').onSnapshot(s=>{const fst=!F.length;F=s.docs.map(x=>({...x.data(),id:x.id}));render();done('fournisseurs');if(fst)syncAll()},e=>setSync('Erreur de connexion : '+(e.message||e)));
   if(want.has('achats'))db.collection('achats').onSnapshot(s=>{A=s.docs.map(x=>({...x.data(),id:x.id}));render();done('achats')},e=>{});
-  if(want.has('parcelles'))db.collection('parcelles').onSnapshot(s=>{P=s.docs.map(x=>({...x.data(),id:x.id}));if(!pLoaded){pLoaded=true;pY=null;pFit=false}drawP();drawD();syncAll();done('parcelles');if(!pFit&&location.hash==='#parcelles')fitP()},e=>{});
+  if(want.has('parcelles'))db.collection('parcelles').onSnapshot(s=>{P=s.docs.map(x=>({...x.data(),id:x.id}));if(!pLoaded){pLoaded=true;pY=null;pFit=false}drawP();drawD();syncAll();done('parcelles');if(!pFit&&!pSaved&&location.hash==='#parcelles')fitP()},e=>{});
   if(want.has('compost_tiers'))db.collection('compost_tiers').onSnapshot(s=>{CT=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_tiers')},e=>setSync('Compost : lance rubriques.sql dans Supabase'));
   if(want.has('compost_mvts'))db.collection('compost_mvts').onSnapshot(s=>{CM=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_mvts')},e=>{});
   const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=RUB[L[0]].v[0];else route()}

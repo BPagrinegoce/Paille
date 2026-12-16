@@ -430,7 +430,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w">Adresse<input name="adresse"></label>
   <label>Commune<input name="commune"></label>
   <label>Code postal<input name="cp" inputmode="numeric"></label>
-  <label>Volume habituel (t/an)<input name="vol" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label>Volume (t)<input name="vol" type="number" min="0" step="any" inputmode="decimal"></label>
   <label>Prix habituel (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
   <label class="w">Notes<textarea name="notes" style="min-height:60px"></textarea></label>
   <div class="w note" id="cGeo"></div>
@@ -894,7 +894,7 @@ const HD={
     v:{statut:v=>(STATUTS[v]||{}).l||v,contact:v=>fmtD(v)},geo:['lat','lon']},
   achats:{q:'l\'achat',L:{fid:'Fournisseur',date:'Date',type:'Type de paille',ha:'Surface (ha)',t:'Tonnage (t)',prix:'Prix (€/t)',statut:'Statut',acv:'Acompte',notes:'Notes'},
     v:{fid:fNom,date:v=>fmtD(v),statut:v=>ST[v]||v,acv:v=>v===true||v==='true'?'oui':'non'},geo:[]},
-  compost_tiers:{q:'le contact',L:{nom:'Nom',role:'Rôle',produit:'Produits',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',vol:'Volume (t/an)',prix:'Prix (€/t)',notes:'Notes'},
+  compost_tiers:{q:'le contact',L:{nom:'Nom',role:'Rôle',produit:'Produits',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',vol:'Volume (t)',prix:'Prix (€/t)',notes:'Notes'},
     v:{role:v=>(CROLE[v]||{}).l||v},geo:['lat','lon']},
   compost_mvts:{q:'l\'opération',L:{sens:'Type',date:'Date',tid:'Fournisseur / client',produit:'Produit',t:'Tonnage (t)',prix:'Prix (€/t)',transp:'Transport (€)',statut:'Statut',notes:'Notes'},
     v:{sens:v=>v==='vente'?'vente':'achat',date:v=>fmtD(v),tid:v=>cNom(v),statut:v=>CST[v]||v},geo:[]}};
@@ -1070,7 +1070,7 @@ function drawCD(){const Y=cYears();if(!cY||!Y.includes(cY))cY=camp(today());
 function drawCT(){const q=cq.trim().toLowerCase();
   const L=CT.filter(t=>!q||[t.nom,t.commune,t.cp,t.produit,t.notes,t.tel].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
   $('#tCT').innerHTML='<thead><tr><th>Nom</th><th>Rôle</th><th>Commune</th><th>Téléphone</th><th>Produits</th><th class="n">Volume</th><th class="ed"><span class="sr">Actions</span></th></tr></thead><tbody>'+
-   (L.length?L.map(t=>`<tr data-id="${esc(t.id)}" style="cursor:pointer"><td><strong>${esc(t.nom)}</strong></td><td><span class="dot" style="background:${CROLE[roleOf(t)].c}"></span>${esc(CROLE[roleOf(t)].l)}</td><td>${esc([t.commune,t.cp].filter(Boolean).join(' '))}</td><td>${telLinks(t.tel)}</td><td>${esc(t.produit||'')}</td><td class="n">${t.vol?fr(num(t.vol),0)+' t/an':''}</td><td class="ed">${routeOf(t)?`<a class="edb" href="${esc(routeOf(t))}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(t.nom)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg></a>`:''}</td></tr>`).join('')
+   (L.length?L.map(t=>`<tr data-id="${esc(t.id)}" style="cursor:pointer"><td><strong>${esc(t.nom)}</strong></td><td><span class="dot" style="background:${CROLE[roleOf(t)].c}"></span>${esc(CROLE[roleOf(t)].l)}</td><td>${esc([t.commune,t.cp].filter(Boolean).join(' '))}</td><td>${telLinks(t.tel)}</td><td>${esc(t.produit||'')}</td><td class="n">${t.vol?fr(num(t.vol),1)+' t':''}</td><td class="ed">${routeOf(t)?`<a class="edb" href="${esc(routeOf(t))}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(t.nom)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg></a>`:''}</td></tr>`).join('')
    :`<tr><td colspan="7"><div class="empty">${CT.length?'Aucun résultat.':'Aucun contact compost pour l\'instant. Clique sur « + Contact ».'}</div></td></tr>`)+'</tbody>';
   $('#tCT').querySelectorAll('tr[data-id]').forEach(r=>r.onclick=e=>{if(e.target.closest('a,button'))return;openCT(r.dataset.id)})}
 
@@ -1150,7 +1150,7 @@ function drawCMap(){
   if(clayer){clayer.clearLayers();
     L2.filter(t=>isFinite(t.lat)&&t.lat!==null).forEach(t=>{const m=L.marker([t.lat,t.lon],{icon:pinIcon(CROLE[roleOf(t)].c),title:t.nom,riseOnHover:true});
       const p=document.createElement('div');p.innerHTML='<strong></strong><br><span class="a"></span><br><span class="b"></span><div class="pact"><a class="pb call">Appeler</a><a class="pb go" target="_blank" rel="noopener">Itinéraire</a><a class="pb ed" href="#c-carte">Fiche</a></div>';
-      p.querySelector('strong').textContent=t.nom;p.querySelector('.a').textContent=[CROLE[roleOf(t)].l,t.produit,t.vol?t.vol+' t/an':''].filter(Boolean).join(' · ');
+      p.querySelector('strong').textContent=t.nom;p.querySelector('.a').textContent=[CROLE[roleOf(t)].l,t.produit,t.vol?t.vol+' t':''].filter(Boolean).join(' · ');
       p.querySelector('.b').textContent=[t.commune,t.cp].filter(Boolean).join(' ')+(t.tel?' · '+t.tel:'');
       const tel=telFmt(String(t.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0]),c=p.querySelector('.call');if(tel.replace(/\D/g,'').length>=9)c.href='tel:'+tel;else c.remove();
       p.querySelector('.go').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+t.lat+','+t.lon;

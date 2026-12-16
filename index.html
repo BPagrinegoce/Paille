@@ -47,7 +47,7 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 .gpsdot{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px #1a73e866,0 1px 4px #0008;transform:translate(-50%,-50%)}
 </style>
 <div id="login" hidden><form id="fLogin">
-  <h2>Achats de paille</h2>
+  <h2>Achats de paille</h2><small class="note">version 3</small>
   <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
   <label>Mot de passe<input name="pw" type="password" autocomplete="current-password" required></label>
   <p class="note" id="loginErr" style="margin:0;color:#b23a1e"></p>
@@ -874,9 +874,9 @@ function start(){db=mkDb();$('#logout').hidden=false;setSync('Connexion…');let
 if(!sb){local=true;loadLocal();render();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
 else{
   sb.auth.getSession().then(({data})=>{if(data.session)start();else $('#login').hidden=false});
-  $('#fLogin').onsubmit=async e=>{e.preventDefault();const f=e.target;$('#loginErr').textContent='';
-    const{error}=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.pw.value});
-    if(error){const m=String(error.message||'');$('#loginErr').textContent=/confirm/i.test(m)?'Compte pas encore confirmé : dans Supabase, Authentication > Users, confirme cet utilisateur.':/invalid/i.test(m)?'E-mail ou mot de passe incorrect, ou compte pas encore créé dans Supabase (Authentication > Users).':'Connexion impossible : '+m;return}$('#login').hidden=true;start()};
+  $('#fLogin').onsubmit=async e=>{e.preventDefault();const f=e.target;$('#loginErr').textContent='Connexion en cours…';
+    let error=null;try{const r=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.pw.value});error=r.error}catch(x){error=x}
+    if(error){const m=String(error.message||'');$('#loginErr').textContent=/confirm/i.test(m)?'Compte pas encore confirmé : dans Supabase, Authentication > Users, confirme cet utilisateur.':/invalid/i.test(m)?'E-mail ou mot de passe incorrect, ou compte pas encore créé dans Supabase (Authentication > Users).':'Connexion impossible : '+m;return}$('#loginErr').textContent='';$('#login').hidden=true;try{start()}catch(x){alert('Erreur au démarrage : '+x.message)}};
   $('#logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 }
 }

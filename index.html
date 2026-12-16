@@ -339,7 +339,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w acw">Adresse<input name="adresse" placeholder="Commence à taper, puis choisis dans la liste"></label>
   <label class="acw">Commune<input name="commune"></label>
   <label>Code postal<input name="cp" inputmode="numeric"></label>
-  <label class="w"><span>Statut <span id="fStY"></span></span><select name="statut"><option value="vertf">Paille achetée l'an dernier</option><option value="jaune">Peut-être</option><option value="marron">Prospectus laissé</option><option value="bleu">Vu personne</option><option value="orange">Pas intéressé l'an dernier</option><option value="gris">Sans statut</option></select></label>
+  <label class="w"><span>Statut <span id="fStY"></span></span><select name="statut"><option value="vertf">Paille achetée</option><option value="jaune">Peut-être</option><option value="marron">Prospectus laissé</option><option value="bleu">Vu personne</option><option value="orange">Pas intéressé</option><option value="gris">Sans statut</option></select></label>
   <label class="w">Types de paille (séparés par des virgules)<input name="types" placeholder="blé, orge, foin…" list="typesList"></label>
   <label>Dispo estimée (t)<input name="dispo" type="number" step="0.1" min="0"></label>
   <label>Prix demandé (€/t)<input name="prix" type="number" step="1" min="0"></label>
@@ -508,7 +508,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const PAL=['#d6b85c','#78843c','#073732','#2f6690','#b23a1e','#e07a1f','#8e5bb5','#6b604a'];
 const ST={a:'En cours',s:'Contrat signé',v:'Validé sans contrat'};
 /* code couleurs repris de la carte My Maps « Contacts fournisseurs » */
-const STATUTS={vertf:{c:'#74A255',l:'Paille achetée l\'an dernier'},jaune:{c:'#F8DA3F',l:'Peut-être'},marron:{c:'#94776B',l:'Prospectus laissé'},bleu:{c:'#3FA0D7',l:'Vu personne'},orange:{c:'#E87539',l:'Pas intéressé l\'an dernier'},gris:{c:'#B1B1B1',l:'Sans statut'}};
+const STATUTS={vertf:{c:'#74A255',l:'Paille achetée'},jaune:{c:'#F8DA3F',l:'Peut-être'},marron:{c:'#94776B',l:'Prospectus laissé'},bleu:{c:'#3FA0D7',l:'Vu personne'},orange:{c:'#E87539',l:'Pas intéressé'},gris:{c:'#B1B1B1',l:'Sans statut'}};
 const ALIAS={vert:'vertf',rouge:'orange'};
 /* statut par saison : f.stY = {'2026':'vertf', '2027':…}. L'ancien champ « statut » vaut pour 2026. Saison sans statut = gris. */
 const ST0='2026';let SY=null;
@@ -998,7 +998,7 @@ function drawD(){
     [eur(e),'montant engagé',t?`<small>${fr(e/t,2)} €/t en moyenne</small>`:''],
     [eur(ac),'acomptes (1 t/ha)',`<small>${L.filter(a=>a.acv!==false).length} achat(s) avec acompte</small>`],
     [String(L.length),'achats',`<small>chez ${nf} fournisseur${nf>1?'s':''}</small>`],
-    [String(F.length),'fournisseurs suivis',`<small>${F.filter(f=>stOf(f)==='vertf').length} ont vendu l'an dernier</small>`]
+    [String(F.length),'fournisseurs suivis',`<small>${F.filter(f=>stOf(f)==='vertf').length} ont vendu</small>`]
   ].map(([b,s,x])=>`<div><b>${b}</b><span>${s}</span>${x}</div>`).join('');
   const nm=id=>(F.find(f=>f.id===id)||{}).nom||'(supprimé)';
   const byF={};L.forEach(a=>{byF[a.fid]=(byF[a.fid]||0)+num(a.t)});

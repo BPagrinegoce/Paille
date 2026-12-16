@@ -452,7 +452,6 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label>Produit<input name="produit" list="cProdList" placeholder="compost"></label>
   <label>Tonnage (t)<input name="t" type="number" min="0" step="any" inputmode="decimal"></label>
   <label>Prix (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
-  <label>Transport (€)<input name="transp" type="number" min="0" step="any" inputmode="decimal"></label>
   <label>Statut<select name="statut"><option value="prevu">Prévu</option><option value="livre">Livré</option><option value="facture">Facturé</option><option value="paye">Payé</option></select></label>
   <label>Total<input name="total" readonly tabindex="-1"></label>
   <label class="w">Notes<input name="notes"></label>
@@ -896,7 +895,7 @@ const HD={
     v:{fid:fNom,date:v=>fmtD(v),statut:v=>ST[v]||v,acv:v=>v===true||v==='true'?'oui':'non'},geo:[]},
   compost_tiers:{q:'le contact',L:{nom:'Nom',role:'Rôle',produit:'Produits',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',vol:'Volume (t)',prix:'Prix (€/t)',notes:'Notes'},
     v:{role:v=>(CROLE[v]||{}).l||v},geo:['lat','lon']},
-  compost_mvts:{q:'l\'opération',L:{sens:'Type',date:'Date',tid:'Fournisseur / client',produit:'Produit',t:'Tonnage (t)',prix:'Prix (€/t)',transp:'Transport (€)',statut:'Statut',notes:'Notes'},
+  compost_mvts:{q:'l\'opération',L:{sens:'Type',date:'Date',tid:'Fournisseur / client',produit:'Produit',t:'Tonnage (t)',prix:'Prix (€/t)',statut:'Statut',notes:'Notes'},
     v:{sens:v=>v==='vente'?'vente':'achat',date:v=>fmtD(v),tid:v=>cNom(v),statut:v=>CST[v]||v},geo:[]}};
 function hDiff(t,a,b){const D=HD[t];a=a||{};b=b||{};const out=[];
   const val=(k,v)=>v==null||v===''?'—':D.v[k]?String(D.v[k](v)):String(v);
@@ -1055,16 +1054,16 @@ const cProds=()=>{const s=new Set();CT.forEach(t=>String(t.produit||'').split(',
 function cRender(){drawCD();drawCT();drawCM();if(cmap)drawCMap();$('#cProdList').innerHTML=cProds().map(p=>`<option value="${esc(p)}">`).join('')}
 
 /* stock actuel (toutes saisons) : pour chaque fournisseur, le plus grand entre son volume (fiche) et ses achats enregistrés, moins toutes les ventes */
-function cStock(){let e=0;for(const t of CT){if(roleOf(t)==='client')continue;const a=CM.filter(m=>m.sens==='achat'&&m.tid===t.id).reduce((x,m)=>x+num(m.t),0);e+=Math.max(num(t.vol),a)}
-  e+=CM.filter(m=>m.sens==='achat'&&!CT.some(t=>t.id===m.tid&&roleOf(t)!=='client')).reduce((x,m)=>x+num(m.t),0);
-  const v=CM.filter(m=>m.sens==='vente').reduce((x,m)=>x+num(m.t),0);return{e,v,s:e-v}}
+function cStock(){let e=0,c=0;for(const t of CT){if(roleOf(t)==='client')continue;const L=CM.filter(m=>m.sens==='achat'&&m.tid===t.id);const a=L.reduce((x,m)=>x+num(m.t),0);
+    if(num(t.vol)>a){e+=num(t.vol);c+=num(t.vol)*num(t.prix)}else{e+=a;c+=L.reduce((x,m)=>x+cTot(m),0)}}
+  const O=CM.filter(m=>m.sens==='achat'&&!CT.some(t=>t.id===m.tid&&roleOf(t)!=='client'));e+=O.reduce((x,m)=>x+num(m.t),0);c+=O.reduce((x,m)=>x+cTot(m),0);
+  const V=CM.filter(m=>m.sens==='vente'),v=V.reduce((x,m)=>x+num(m.t),0),cv=V.reduce((x,m)=>x+cTot(m),0);return{e,c,v,cv,s:e-v}}
 function drawCD(){const Y=cYears();if(!cY||!Y.includes(cY))cY=camp(today());
   $('#cYear').innerHTML=Y.map(y=>`<option value="${y}" ${y===cY?'selected':''}>Saison ${y}</option>`).join('');
   const L=CM.filter(m=>camp(m.date)===cY),Ac=L.filter(m=>m.sens==='achat'),Ve=L.filter(m=>m.sens==='vente');
   const s=(l,f)=>l.reduce((a,m)=>a+f(m),0);
-  const tA=s(Ac,m=>num(m.t)),tV=s(Ve,m=>num(m.t)),cA=s(Ac,m=>cTot(m)+num(m.transp)),cV=s(Ve,m=>cTot(m)),trV=s(Ve,m=>num(m.transp));
   const stk=cStock();
-  $('#cK').innerHTML=`<div><b>${fr(tA,1)} t</b><span>achetées</span><small>${eur(cA)} avec transport</small></div><div><b>${fr(tV,1)} t</b><span>vendues</span><small>${eur(cV)} de ventes</small></div><div><b>${eur(cV-cA-trV)}</b><span>marge (ventes − achats − transports)</span></div><div><b>${fr(stk.s,1)} t</b><span>stock actuel</span><small>${fr(stk.e,1)} t entrées − ${fr(stk.v,1)} t vendues</small></div><div><b>${CT.length}</b><span>contacts</span><small>${CT.filter(t=>roleOf(t)!=='fournisseur').length} clients · ${CT.filter(t=>roleOf(t)!=='client').length} fournisseurs</small></div>`;
+  $('#cK').innerHTML=`<div><b>${fr(stk.e,1)} t</b><span>achetées</span><small>${eur(stk.c)}</small></div><div><b>${fr(stk.v,1)} t</b><span>vendues</span><small>${eur(stk.cv)} de ventes</small></div><div><b>${eur(stk.cv-stk.c)}</b><span>marge (ventes − achats)</span></div><div><b>${fr(stk.s,1)} t</b><span>stock actuel</span></div><div><b>${CT.length}</b><span>contacts</span><small>${CT.filter(t=>roleOf(t)!=='fournisseur').length} clients · ${CT.filter(t=>roleOf(t)!=='client').length} fournisseurs</small></div>`;
   const top=(l)=>Object.entries(l.reduce((o,m)=>{o[m.tid]=(o[m.tid]||0)+num(m.t);return o},{})).map(([k,v])=>[cNom(k),v]).sort((a,b)=>b[1]-a[1]).slice(0,10);
   bars($('#cTopV'),top(Ve),'t');bars($('#cTopA'),top(Ac),'t');
   const pr=Object.entries(L.reduce((o,m)=>{const k=(m.produit||'non précisé').toLowerCase();o[k]=o[k]||[0,0];o[k][m.sens==='vente'?1:0]+=num(m.t);return o},{}));
@@ -1085,7 +1084,7 @@ function drawCM(){const Y=cYears();if(!cmY)cmY=camp(today());
   const L=CM.filter(m=>(cmY==='tout'||camp(m.date)===cmY)&&(!sens||m.sens===sens)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const s=(l,f)=>l.reduce((a,m)=>a+f(m),0);
   $('#tCM').innerHTML='<thead><tr><th>Date</th><th>Type</th><th>Fournisseur / client</th><th>Produit</th><th class="n">Tonnage</th><th class="n">Prix</th><th class="n">Total</th><th>Statut</th></tr></thead><tbody>'+
-   (L.length?L.map(m=>`<tr data-id="${esc(m.id)}" style="cursor:pointer"><td>${esc(fmtD(m.date))}</td><td>${m.sens==='vente'?'Vente':'Achat'}</td><td><strong>${esc(cNom(m.tid))}</strong>${m.notes?'<br><small class="note">'+esc(m.notes)+'</small>':''}</td><td>${esc(m.produit||'')}</td><td class="n">${m.t?fr(num(m.t),1)+' t':''}</td><td class="n">${m.prix?fr(num(m.prix),2)+' €/t':''}</td><td class="n">${cTot(m)?eur(cTot(m)):''}${num(m.transp)?'<br><small class="note">+ '+eur(num(m.transp))+' transport</small>':''}</td><td><span class="st ${m.statut==='prevu'||!m.statut?'a':'s'}">${esc(CST[m.statut]||'Prévu')}</span></td></tr>`).join('')
+   (L.length?L.map(m=>`<tr data-id="${esc(m.id)}" style="cursor:pointer"><td>${esc(fmtD(m.date))}</td><td>${m.sens==='vente'?'Vente':'Achat'}</td><td><strong>${esc(cNom(m.tid))}</strong>${m.notes?'<br><small class="note">'+esc(m.notes)+'</small>':''}</td><td>${esc(m.produit||'')}</td><td class="n">${m.t?fr(num(m.t),1)+' t':''}</td><td class="n">${m.prix?fr(num(m.prix),2)+' €/t':''}</td><td class="n">${cTot(m)?eur(cTot(m)):''}</td><td><span class="st ${m.statut==='prevu'||!m.statut?'a':'s'}">${esc(CST[m.statut]||'Prévu')}</span></td></tr>`).join('')
      +`<tr><td></td><td colspan="3"><strong>Total</strong></td><td class="n"><strong>${fr(s(L,m=>num(m.t)),1)} t</strong></td><td></td><td class="n"><strong>${eur(s(L,cTot))}</strong></td><td></td></tr>`
    :`<tr><td colspan="8"><div class="empty">Aucun achat ni vente${cmY!=='tout'?' pour la saison '+esc(cmY):''}.</div></td></tr>`)+'</tbody>';
   $('#tCM').querySelectorAll('tr[data-id]').forEach(r=>r.onclick=()=>openCM(r.dataset.id))}
@@ -1123,7 +1122,7 @@ function openCM(id,sens){const m=CM.find(x=>x.id===id)||{sens:sens||'achat',date
     const cur=fm.tid.value||m.tid;fm.tid.innerHTML='<option value="">Choisir…</option>'+L.map(t=>`<option value="${esc(t.id)}">${esc(t.nom)}</option>`).join('');if(cur)fm.tid.value=cur;
     $('#cmWho').textContent=s==='vente'?'Client':'Fournisseur'};
   fm.sens.value=m.sens||'achat';fill();fm.sens.onchange=fill;
-  for(const k of ['date','tid','produit','t','prix','transp','statut','notes'])if(m[k]!=null&&m[k]!=='')fm[k].value=m[k];
+  for(const k of ['date','tid','produit','t','prix','statut','notes'])if(m[k]!=null&&m[k]!=='')fm[k].value=m[k];
   const tot=()=>{const v=num(fm.t.value)*num(fm.prix.value);fm.total.value=v?eur(v):''};fm.t.oninput=fm.prix.oninput=tot;tot();
   fm.tid.onchange=()=>{const t=CT.find(x=>x.id===fm.tid.value);if(t){if(!fm.prix.value&&t.prix)fm.prix.value=t.prix;if(!fm.produit.value&&t.produit)fm.produit.value=String(t.produit).split(',')[0].trim();tot()}};
   const ttl=()=>{const v=fm.sens.value==='vente';$('#dCMt').textContent=id?(v?'Modifier la vente':'Modifier l\'achat'):(v?'Nouvelle vente':'Nouvel achat')};ttl();fm.sens.addEventListener('change',ttl);
@@ -1132,7 +1131,7 @@ $('#addCA').onclick=()=>{if(!CT.length){toast('Ajoute d\'abord un contact');retu
 $('#addCV').onclick=()=>{if(!CT.length){toast('Ajoute d\'abord un contact');return}openCM(null,'vente')};
 $('#cancelCM').onclick=()=>$('#dCM').close();
 $('#fCM').onsubmit=async e=>{e.preventDefault();const fm=e.target;const old=CM.find(x=>x.id===cmEdit);const o={...(old||{}),id:cmEdit||uid()};
-  for(const k of ['sens','date','tid','produit','t','prix','transp','statut','notes'])o[k]=String(fm[k].value).trim();
+  for(const k of ['sens','date','tid','produit','t','prix','statut','notes'])o[k]=String(fm[k].value).trim();
   $('#dCM').close();cmY=camp(o.date);await cput('compost_mvts',o);toast(old?'Enregistré':(o.sens==='vente'?'Vente ajoutée':'Achat ajouté'))};
 $('#delCM').onclick=()=>{const m=CM.find(x=>x.id===cmEdit);if(!m)return;$('#dCM').close();cdel('compost_mvts',m.id);toast('Supprimé',()=>cput('compost_mvts',m))};
 $('#histCM').onclick=()=>{const m=CM.find(x=>x.id===cmEdit);if(m)openH('compost_mvts',m.id,[m.sens==='vente'?'Vente':'Achat',cNom(m.tid),fmtD(m.date)].join(' · '))};

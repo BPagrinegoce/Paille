@@ -158,8 +158,9 @@ textarea{min-height:110px;resize:vertical}
   <div class="dg">
     <div class="pn"><h3>Clients (tonnes vendues)</h3><div id="cTopV"></div></div>
     <div class="pn"><h3>Fournisseurs (tonnes achetées)</h3><div id="cTopA"></div></div>
-    <div class="pn"><h3>Par produit</h3><div id="cProd"></div></div>
+    <div class="pn"><h3>Stock par matière</h3><div id="cProd"></div></div>
     <div class="pn"><h3>À livrer (prévus)</h3><div id="cPrev"></div></div>
+    <div class="pn" style="grid-column:1/-1"><h3>Stock par lot</h3><div class="scroll"><table class="tbl" id="cLots"></table></div></div>
   </div>
 </section>
 
@@ -450,7 +451,9 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label>Type<select name="sens"><option value="achat">Achat</option><option value="vente">Vente</option></select></label>
   <label>Date<input name="date" type="date" required></label>
   <label class="w"><span id="cmWho">Fournisseur / client</span><select name="tid" required></select></label>
-  <label>Produit<input name="produit" list="cProdList" placeholder="compost"></label>
+  <label class="w" id="cmLotW">Lot vendu<select name="lot"></select></label>
+  <label id="cmLnW">Nom / n° du lot<input name="lotNom" placeholder="facultatif"></label>
+  <label>Matière<input name="produit" list="cProdList" placeholder="compost"></label>
   <label>Tonnage (t)<input name="t" type="number" min="0" step="any" inputmode="decimal"></label>
   <label>Prix (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
   <label>Statut<select name="statut"><option value="prevu">Prévu</option><option value="livre">Livré</option><option value="facture">Facturé</option><option value="paye">Payé</option></select></label>
@@ -905,8 +908,8 @@ const HD={
     v:{fid:fNom,date:v=>fmtD(v),statut:v=>ST[v]||v,acv:v=>v===true||v==='true'?'oui':'non'},geo:[]},
   compost_tiers:{q:'le contact',L:{nom:'Nom',role:'Rôle',produit:'Produits',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',vol:'Volume (t)',prix:'Prix (€/t)',notes:'Notes'},
     v:{role:v=>(CROLE[v]||{}).l||v},geo:['lat','lon']},
-  compost_mvts:{q:'l\'opération',L:{sens:'Type',date:'Date',tid:'Fournisseur / client',produit:'Produit',t:'Tonnage (t)',prix:'Prix (€/t)',statut:'Statut',notes:'Notes'},
-    v:{sens:v=>v==='vente'?'vente':'achat',date:v=>fmtD(v),tid:v=>cNom(v),statut:v=>CST[v]||v},geo:[]}};
+  compost_mvts:{q:'l\'opération',L:{sens:'Type',date:'Date',tid:'Fournisseur / client',lot:'Lot',lotNom:'Nom du lot',produit:'Matière',t:'Tonnage (t)',prix:'Prix (€/t)',statut:'Statut',notes:'Notes'},
+    v:{sens:v=>v==='vente'?'vente':'achat',date:v=>fmtD(v),tid:v=>cNom(v),lot:v=>{const l=cLots().find(x=>x.id===v);return l?lotLbl(l):'(lot supprimé)'},statut:v=>CST[v]||v},geo:[]}};
 function hDiff(t,a,b){const D=HD[t];a=a||{};b=b||{};const out=[];
   const val=(k,v)=>v==null||v===''?'—':D.v[k]?String(D.v[k](v)):String(v);
   for(const k of Object.keys(D.L)){const x=a[k]??'',y=b[k]??'';if(String(x)!==String(y))out.push(`<li><strong>${esc(D.L[k])}</strong> : ${esc(val(k,x))} → ${esc(val(k,y))}</li>`)}
@@ -1065,10 +1068,18 @@ const cProds=()=>{const s=new Set();CT.forEach(t=>String(t.produit||'').split(',
 function cRender(){drawCD();drawCT();drawCM();if(cmap)drawCMap();$('#cProdList').innerHTML=cProds().map(p=>`<option value="${esc(p)}">`).join('')}
 
 /* stock actuel (toutes saisons) : pour chaque fournisseur, le plus grand entre son volume (fiche) et ses achats enregistrés, moins toutes les ventes */
-function cStock(){let e=0,c=0;for(const t of CT){if(roleOf(t)==='client')continue;const L=CM.filter(m=>m.sens==='achat'&&m.tid===t.id);const a=L.reduce((x,m)=>x+num(m.t),0);
-    if(num(t.vol)>a){e+=num(t.vol);c+=num(t.vol)*num(t.prix)}else{e+=a;c+=L.reduce((x,m)=>x+cTot(m),0)}}
-  const O=CM.filter(m=>m.sens==='achat'&&!CT.some(t=>t.id===m.tid&&roleOf(t)!=='client'));e+=O.reduce((x,m)=>x+num(m.t),0);c+=O.reduce((x,m)=>x+cTot(m),0);
-  const V=CM.filter(m=>m.sens==='vente'),v=V.reduce((x,m)=>x+num(m.t),0),cv=V.reduce((x,m)=>x+cTot(m),0);return{e,c,v,cv,s:e-v}}
+/* lots : chaque achat est un lot ; un fournisseur avec un volume sur sa fiche mais sans achat enregistré compte comme un lot.
+   Chaque vente est prise dans un lot (champ « lot »). */
+const pOf=v=>String(v||'').split(',')[0].trim().toLowerCase();
+function cLots(){const L=[];
+  for(const m of CM)if(m.sens==='achat')L.push({id:m.id,nom:m.lotNom||'',tid:m.tid,date:m.date||'',produit:pOf(m.produit),t:num(m.t),c:cTot(m)});
+  for(const t of CT){if(roleOf(t)==='client'||!num(t.vol)||CM.some(m=>m.sens==='achat'&&m.tid===t.id))continue;
+    L.push({id:'f:'+t.id,nom:'',tid:t.id,date:'',produit:pOf(t.produit),t:num(t.vol),c:num(t.vol)*num(t.prix),fiche:true})}
+  for(const l of L){l.v=CM.filter(m=>m.sens==='vente'&&m.lot===l.id).reduce((x,m)=>x+num(m.t),0);l.r=l.t-l.v}
+  return L.sort((a,b)=>(a.date||'').localeCompare(b.date||''))}
+const lotLbl=l=>[l.nom,cNom(l.tid),l.date?fmtD(l.date):'',l.produit||'matière ?'].filter(Boolean).join(' · ');
+function cStock(){const L=cLots();const e=L.reduce((x,l)=>x+l.t,0),c=L.reduce((x,l)=>x+l.c,0);
+  const V=CM.filter(m=>m.sens==='vente'),v=V.reduce((x,m)=>x+num(m.t),0),cv=V.reduce((x,m)=>x+cTot(m),0);return{e,c,v,cv,s:e-v,L}}
 function drawCD(){const Y=cYears();if(!cY||!Y.includes(cY))cY=camp(today());
   $('#cYear').innerHTML=Y.map(y=>`<option value="${y}" ${y===cY?'selected':''}>Saison ${y}</option>`).join('');
   const L=CM.filter(m=>camp(m.date)===cY),Ac=L.filter(m=>m.sens==='achat'),Ve=L.filter(m=>m.sens==='vente');
@@ -1077,8 +1088,13 @@ function drawCD(){const Y=cYears();if(!cY||!Y.includes(cY))cY=camp(today());
   $('#cK').innerHTML=`<div><b>${fr(stk.e,1)} t</b><span>achetées</span><small>${eur(stk.c)}</small></div><div><b>${fr(stk.v,1)} t</b><span>vendues</span><small>${eur(stk.cv)} de ventes</small></div><div><b>${eur(stk.cv-stk.c)}</b><span>marge (ventes − achats)</span></div><div><b>${fr(stk.s,1)} t</b><span>stock actuel</span></div>`;
   const top=(l)=>Object.entries(l.reduce((o,m)=>{o[m.tid]=(o[m.tid]||0)+num(m.t);return o},{})).map(([k,v])=>[cNom(k),v]).sort((a,b)=>b[1]-a[1]).slice(0,10);
   bars($('#cTopV'),top(Ve),'t');bars($('#cTopA'),top(Ac),'t');
-  const pr=Object.entries(L.reduce((o,m)=>{const k=(m.produit||'non précisé').toLowerCase();o[k]=o[k]||[0,0];o[k][m.sens==='vente'?1:0]+=num(m.t);return o},{}));
-  $('#cProd').innerHTML=pr.length?pr.sort((a,b)=>b[1][0]+b[1][1]-a[1][0]-a[1][1]).map(([k,[a,v]])=>`<div class="rl"><span>${esc(k)}</span><span>${fr(a,1)} t achetées · ${fr(v,1)} t vendues</span></div>`).join(''):'<p class="note">Rien pour cette saison.</p>';
+  {const M={};for(const l of stk.L){const k=l.produit||'non précisé';M[k]=M[k]||{e:0,v:0};M[k].e+=l.t;M[k].v+=l.v}
+    for(const m of CM)if(m.sens==='vente'&&!stk.L.some(l=>l.id===m.lot)){const k=pOf(m.produit)||'non précisé';M[k]=M[k]||{e:0,v:0};M[k].v+=num(m.t)}
+    const R=Object.entries(M).sort((a,b)=>(b[1].e-b[1].v)-(a[1].e-a[1].v));
+    $('#cProd').innerHTML=R.length?R.map(([k,o])=>`<div class="rl"><span><strong>${esc(k)}</strong><br><small class="note">${fr(o.e,1)} t entrées · ${fr(o.v,1)} t vendues</small></span><span style="font-weight:700;font-size:18px">${fr(o.e-o.v,1)} t</span></div>`).join(''):'<p class="note">Aucun stock.</p>'}
+  {const nl=CM.filter(m=>m.sens==='vente'&&!stk.L.some(l=>l.id===m.lot)),nt=nl.reduce((x,m)=>x+num(m.t),0);
+    $('#cLots').innerHTML=stk.L.length?'<thead><tr><th>Lot</th><th>Matière</th><th class="n">Entré</th><th class="n">Vendu</th><th class="n">Reste</th></tr></thead><tbody>'+stk.L.map(l=>`<tr${l.r<=0?' style="opacity:.55"':''}><td><strong>${esc(l.nom||cNom(l.tid))}</strong><br><small class="note">${esc([l.nom?cNom(l.tid):'',l.date?fmtD(l.date):l.fiche?'volume de la fiche':''].filter(Boolean).join(' · '))}</small></td><td>${esc(l.produit||'—')}</td><td class="n">${fr(l.t,1)} t</td><td class="n">${fr(l.v,1)} t</td><td class="n"><strong>${fr(l.r,1)} t</strong></td></tr>`).join('')
+      +(nt?`<tr><td colspan="3"><small class="note">Ventes sans lot (à rattacher : ouvre la vente et choisis son lot)</small></td><td class="n">${fr(nt,1)} t</td><td></td></tr>`:'')+'</tbody>':'<tbody><tr><td><p class="note">Aucun lot. Un lot = un achat, ou un fournisseur avec un volume sur sa fiche.</p></td></tr></tbody>'}
   const pv=CM.filter(m=>(m.statut||'prevu')==='prevu').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   $('#cPrev').innerHTML=pv.length?pv.map(m=>`<div class="rl"><span><strong>${esc(cNom(m.tid))}</strong><br><small class="note">${m.sens==='vente'?'Vente':'Achat'} · ${esc(fmtD(m.date))}${m.produit?' · '+esc(m.produit):''}</small></span><span>${fr(num(m.t),1)} t</span></div>`).join(''):'<p class="note">Rien de prévu.</p>'}
 
@@ -1094,8 +1110,9 @@ function drawCM(){const Y=cYears();if(!cmY)cmY=camp(today());
   const sens=$('#cmSens').value;
   const L=CM.filter(m=>(cmY==='tout'||camp(m.date)===cmY)&&(!sens||m.sens===sens)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const s=(l,f)=>l.reduce((a,m)=>a+f(m),0);
-  $('#tCM').innerHTML='<thead><tr><th>Date</th><th>Type</th><th>Fournisseur / client</th><th>Produit</th><th class="n">Tonnage</th><th class="n">Prix</th><th class="n">Total</th><th>Statut</th></tr></thead><tbody>'+
-   (L.length?L.map(m=>`<tr data-id="${esc(m.id)}" style="cursor:pointer"><td>${esc(fmtD(m.date))}</td><td>${m.sens==='vente'?'Vente':'Achat'}</td><td><strong>${esc(cNom(m.tid))}</strong>${m.notes?'<br><small class="note">'+esc(m.notes)+'</small>':''}</td><td>${esc(m.produit||'')}</td><td class="n">${m.t?fr(num(m.t),1)+' t':''}</td><td class="n">${m.prix?fr(num(m.prix),2)+' €/t':''}</td><td class="n">${cTot(m)?eur(cTot(m)):''}</td><td><span class="st ${m.statut==='prevu'||!m.statut?'a':'s'}">${esc(CST[m.statut]||'Prévu')}</span></td></tr>`).join('')
+  const LT=Object.fromEntries(cLots().map(l=>[l.id,lotLbl(l)]));
+  $('#tCM').innerHTML='<thead><tr><th>Date</th><th>Type</th><th>Fournisseur / client</th><th>Matière</th><th class="n">Tonnage</th><th class="n">Prix</th><th class="n">Total</th><th>Statut</th></tr></thead><tbody>'+
+   (L.length?L.map(m=>`<tr data-id="${esc(m.id)}" style="cursor:pointer"><td>${esc(fmtD(m.date))}</td><td>${m.sens==='vente'?'Vente':'Achat'}</td><td><strong>${esc(cNom(m.tid))}</strong>${m.notes?'<br><small class="note">'+esc(m.notes)+'</small>':''}</td><td>${esc(m.produit||'')}${m.sens==='vente'?'<br><small class="note">'+(LT[m.lot]?'Lot : '+esc(LT[m.lot]):'sans lot')+'</small>':m.lotNom?'<br><small class="note">Lot '+esc(m.lotNom)+'</small>':''}</td><td class="n">${m.t?fr(num(m.t),1)+' t':''}</td><td class="n">${m.prix?fr(num(m.prix),2)+' €/t':''}</td><td class="n">${cTot(m)?eur(cTot(m)):''}</td><td><span class="st ${m.statut==='prevu'||!m.statut?'a':'s'}">${esc(CST[m.statut]||'Prévu')}</span></td></tr>`).join('')
      +`<tr><td></td><td colspan="3"><strong>Total</strong></td><td class="n"><strong>${fr(s(L,m=>num(m.t)),1)} t</strong></td><td></td><td class="n"><strong>${eur(s(L,cTot))}</strong></td><td></td></tr>`
    :`<tr><td colspan="8"><div class="empty">Aucun achat ni vente${cmY!=='tout'?' pour la saison '+esc(cmY):''}.</div></td></tr>`)+'</tbody>';
   $('#tCM').querySelectorAll('tr[data-id]').forEach(r=>r.onclick=()=>openCM(r.dataset.id))}
@@ -1132,8 +1149,12 @@ function openCM(id,sens){const m=CM.find(x=>x.id===id)||{sens:sens||'achat',date
     if(m.tid&&!L.some(t=>t.id===m.tid)){const t=CT.find(x=>x.id===m.tid);if(t)L.unshift(t)}
     const cur=fm.tid.value||m.tid;fm.tid.innerHTML='<option value="">Choisir…</option>'+L.map(t=>`<option value="${esc(t.id)}">${esc(t.nom)}</option>`).join('');if(cur)fm.tid.value=cur;
     $('#cmWho').textContent=s==='vente'?'Client':'Fournisseur'};
-  fm.sens.value=m.sens||'achat';fill();fm.sens.onchange=fill;
-  for(const k of ['date','tid','produit','t','prix','statut','notes'])if(m[k]!=null&&m[k]!=='')fm[k].value=m[k];
+  const lots=()=>{const L=cLots();const cur=fm.lot.value||m.lot||'';const ok=L.filter(l=>l.r>0||l.id===cur||l.id===m.lot);
+    fm.lot.innerHTML='<option value="">Choisir le lot…</option>'+ok.map(l=>`<option value="${esc(l.id)}">${esc(lotLbl(l))} — reste ${fr(l.r+(l.id===m.lot&&id?num(m.t):0),1)} t</option>`).join('');if(cur)fm.lot.value=cur;
+    const v=fm.sens.value==='vente';$('#cmLotW').hidden=!v;fm.lot.required=v&&ok.length>0;$('#cmLnW').hidden=v};
+  fm.sens.value=m.sens||'achat';fill();lots();fm.sens.onchange=()=>{fill();lots()};
+  fm.lot.onchange=()=>{const l=cLots().find(x=>x.id===fm.lot.value);if(l&&l.produit)fm.produit.value=l.produit};
+  for(const k of ['date','tid','produit','t','prix','statut','notes','lot','lotNom'])if(m[k]!=null&&m[k]!=='')fm[k].value=m[k];
   const tot=()=>{const v=num(fm.t.value)*num(fm.prix.value);fm.total.value=v?eur(v):''};fm.t.oninput=fm.prix.oninput=tot;tot();
   fm.tid.onchange=()=>{const t=CT.find(x=>x.id===fm.tid.value);if(t){if(!fm.prix.value&&t.prix)fm.prix.value=t.prix;if(!fm.produit.value&&t.produit)fm.produit.value=String(t.produit).split(',')[0].trim();tot()}};
   const ttl=()=>{const v=fm.sens.value==='vente';$('#dCMt').textContent=id?(v?'Modifier la vente':'Modifier l\'achat'):(v?'Nouvelle vente':'Nouvel achat')};ttl();fm.sens.addEventListener('change',ttl);
@@ -1142,7 +1163,8 @@ $('#addCA').onclick=()=>{if(!CT.length){toast('Ajoute d\'abord un contact');retu
 $('#addCV').onclick=()=>{if(!CT.length){toast('Ajoute d\'abord un contact');return}openCM(null,'vente')};
 $('#cancelCM').onclick=()=>$('#dCM').close();
 $('#fCM').onsubmit=async e=>{e.preventDefault();const fm=e.target;const old=CM.find(x=>x.id===cmEdit);const o={...(old||{}),id:cmEdit||uid()};
-  for(const k of ['sens','date','tid','produit','t','prix','statut','notes'])o[k]=String(fm[k].value).trim();
+  for(const k of ['sens','date','tid','produit','t','prix','statut','notes','lot','lotNom'])o[k]=String(fm[k].value).trim();
+  if(o.sens==='vente'){o.lotNom='';const l=cLots().find(x=>x.id===o.lot);if(l){const r=l.r+(old&&old.lot===l.id?num(old.t):0);if(num(o.t)>r+1e-9&&!confirm('Il ne reste que '+fr(r,1)+' t dans ce lot. Enregistrer quand même ?'))return}}else o.lot='';
   $('#dCM').close();cmY=camp(o.date);await cput('compost_mvts',o);toast(old?'Enregistré':(o.sens==='vente'?'Vente ajoutée':'Achat ajouté'))};
 $('#delCM').onclick=()=>{const m=CM.find(x=>x.id===cmEdit);if(!m)return;$('#dCM').close();cdel('compost_mvts',m.id);toast('Supprimé',()=>cput('compost_mvts',m))};
 $('#histCM').onclick=()=>{const m=CM.find(x=>x.id===cmEdit);if(m)openH('compost_mvts',m.id,[m.sens==='vente'?'Vente':'Achat',cNom(m.tid),fmtD(m.date)].join(' · '))};

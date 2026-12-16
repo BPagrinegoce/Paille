@@ -875,7 +875,7 @@ else{
   sb.auth.getSession().then(({data})=>{if(data.session)start();else $('#login').hidden=false});
   $('#fLogin').onsubmit=async e=>{e.preventDefault();const f=e.target;$('#loginErr').textContent='';
     const{error}=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.pw.value});
-    if(error){$('#loginErr').textContent='E-mail ou mot de passe incorrect.';return}$('#login').hidden=true;start()};
+    if(error){const m=String(error.message||'');$('#loginErr').textContent=/confirm/i.test(m)?'Compte pas encore confirmé : dans Supabase, Authentication > Users, confirme cet utilisateur.':/invalid/i.test(m)?'E-mail ou mot de passe incorrect, ou compte pas encore créé dans Supabase (Authentication > Users).':'Connexion impossible : '+m;return}$('#login').hidden=true;start()};
   $('#logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 }
 }

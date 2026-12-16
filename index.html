@@ -625,9 +625,12 @@ function drawMap(){
       p.querySelector('.g').href=satG(f);p.querySelector('.i').href=satI(f);
       p.querySelector('strong').textContent=f.nom;
       p.querySelector('.t1').textContent=[f.commune,f.cp].filter(Boolean).join(' ')+(f.tel?' · '+f.tel:'');
-      {const t0=p.querySelector('.t0');t0.innerHTML='<label style="display:flex;align-items:center;gap:6px;font-weight:700;margin:2px 0">'+esc(SY)+'<select class="pst" style="min-height:36px;padding:4px 8px;font:inherit;font-weight:400;flex:1"></select></label><span style="color:var(--mute)">'+esc(prevY())+' : '+esc(STATUTS[stY(f,prevY())].l)+'</span>';
-        const sel=t0.querySelector('.pst');sel.innerHTML=Object.entries(STATUTS).map(([k,v])=>`<option value="${k}">${esc(v.l)}</option>`).join('');sel.value=stOf(f);
-        sel.onchange=async()=>{const v=sel.value,cur=F.find(x=>x.id===f.id)||f,o={...cur,stY:{...(cur.stY||{}),[SY]:v}};if(SY===ST0)o.statut=v;popF=f.id;await put('fournisseurs',o);toast(f.nom+' : '+STATUTS[v].l+' ('+SY+')')}}
+      {const t0=p.querySelector('.t0');t0.innerHTML='<strong>'+esc(SY)+'</strong> : '+esc(STATUTS[stOf(f)].l)+'<br><span style="color:var(--mute)">'+esc(prevY())+' : '+esc(STATUTS[stY(f,prevY())].l)+'</span>';
+        const bs=document.createElement('a');bs.href='#';bs.setAttribute('role','button');bs.className='pb';bs.textContent='Statut';p.querySelector('.pact').append(bs);
+        const box=document.createElement('div');box.style.cssText='display:none;gap:4px;margin-top:8px';
+        box.innerHTML=Object.entries(STATUTS).map(([k,v])=>`<button type="button" data-k="${k}" style="display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 10px;border:1.5px solid ${k===stOf(f)?'var(--olive)':'var(--line)'};border-radius:8px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer${k===stOf(f)?';font-weight:700':''}"><span class="dot" style="background:${v.c}"></span>${esc(v.l)}</button>`).join('');
+        p.querySelector('.pact').after(box);bs.onclick=e=>{e.preventDefault();box.style.display=box.style.display==='none'?'grid':'none';const pu=m.getPopup();if(pu)pu.update()};
+        box.querySelectorAll('button').forEach(b=>b.onclick=async()=>{const v=b.dataset.k,cur=F.find(x=>x.id===f.id)||f,o={...cur,stY:{...(cur.stY||{}),[SY]:v}};if(SY===ST0)o.statut=v;popF=f.id;box.style.display='none';await put('fournisseurs',o);toast(f.nom+' : '+STATUTS[v].l+' ('+SY+')')})}
       p.querySelector('.t2').textContent=[f.ha?f.ha+' ha':'',f.tha?f.tha+' t/ha':'',typesOf(f).join(', '),f.dispo?f.dispo+' t dispo':'',f.prix?f.prix+' €/t':''].filter(Boolean).join(' · ');
       {const tel=telFmt(String(f.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0]),c=p.querySelector('.call');
         if(tel.replace(/\D/g,'').length>=9){c.href='tel:'+tel;c.textContent='Appeler '+String(f.tel).split(/\s*[\/;,]\s*|\s+ou\s+/)[0]}else{c.remove()}

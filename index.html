@@ -44,6 +44,7 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 .rub a.saison{border-top-color:#d6b85c}.rub a.paille{border-top-color:#78843c}.rub a.compost{border-top-color:#6b4f2a}.rub a.admin{border-top-color:#073732}
 nav a.back{color:var(--olivel)}
 .acw{position:relative}
+.newf{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;align-items:end}.newf .w{grid-column:1/-1}#newRub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-height:46px}#newRub label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;white-space:nowrap}#newRub input{width:18px;height:18px;min-height:18px;accent-color:var(--olive)}#genPw{flex:none;padding:0 12px}
 .ac{position:absolute;left:0;right:0;top:100%;z-index:50;margin-top:4px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;box-shadow:0 6px 18px #0003;max-height:280px;overflow:auto}
 .ac button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:46px;padding:8px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .ac button:last-child{border-bottom:0}.ac button:hover,.ac button.on{background:var(--bg)}.ac small{color:var(--mute);font-size:13px}
@@ -152,7 +153,17 @@ textarea{min-height:110px;resize:vertical}
 
 <section class="view" id="v-admin">
   <div class="bar"><h2>Comptes et rubriques</h2></div>
-  <p class="note" style="margin:-6px 0 12px">Coche les rubriques de chaque personne : elle ne verra que celles-là en arrivant sur le site. Pour ajouter une personne, crée son compte dans Supabase (Authentication &gt; Users &gt; Add user), puis recharge cette page : elle apparaît ici sans rubrique.</p>
+  <p class="note" style="margin:-6px 0 12px">Coche les rubriques de chaque personne : elle ne verra que celles-là en arrivant sur le site.</p>
+  <div class="pn" style="margin-bottom:18px">
+    <h3>Ajouter une personne</h3>
+    <form id="fNew" class="newf" autocomplete="off">
+      <label>E-mail<input name="email" type="email" required placeholder="prenom@exemple.fr"></label>
+      <label>Prénom / nom affiché<input name="nom" placeholder="Paul"></label>
+      <label>Mot de passe provisoire<span style="display:flex;gap:6px"><input name="pw" required minlength="6" autocomplete="new-password"><button type="button" class="btn" id="genPw">Générer</button></span></label>
+      <div class="adm" id="newRub"></div>
+      <div class="w" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn p" type="submit">Créer le compte</button><span class="note" id="newMsg"></span></div>
+    </form>
+  </div>
   <div class="scroll"><table class="stack tbl adm" id="tAdm"></table></div>
 </section>
 
@@ -1078,6 +1089,28 @@ async function drawAdm(){const el=$('#tAdm');if(!sb||!ME.admin){el.innerHTML='';
     tr.querySelectorAll('input[data-r]').forEach(c=>c.onchange=()=>save({rubriques:[...tr.querySelectorAll('input[data-r]:checked')].map(x=>x.dataset.r)}));
     tr.querySelector('.aadm').onchange=e=>save({admin:e.target.checked});
     tr.querySelector('.anom').onchange=e=>save({nom:e.target.value.trim()})})}
+
+/* création d'un compte depuis l'écran Comptes : inscription par un 2e client Supabase (la session de l'admin n'est pas touchée),
+   puis l'admin donne le prénom et les rubriques au profil créé automatiquement */
+const genPw=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let r='';const v=crypto.getRandomValues(new Uint32Array(10));for(const x of v)r+=a[x%a.length];return r.slice(0,5)+'-'+r.slice(5)};
+$('#newRub').innerHTML=Object.keys(RUB).map(r=>`<label><input type="checkbox" data-r="${r}">${esc(RUB[r].t)}</label>`).join('');
+$('#genPw').onclick=()=>{$('#fNew').pw.value=genPw()};
+$('#fNew').onsubmit=async e=>{e.preventDefault();if(!sb)return;const fm=e.target,msg=$('#newMsg'),bt=fm.querySelector('button[type=submit]');
+  const email=fm.email.value.trim().toLowerCase(),pw=fm.pw.value,nom=fm.nom.value.trim(),rub=[...fm.querySelectorAll('input[data-r]:checked')].map(x=>x.dataset.r);
+  bt.disabled=true;msg.textContent='Création du compte…';
+  try{const c2=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'bp-creation-compte'}});
+    const{data,error}=await c2.auth.signUp({email,password:pw});
+    if(error){const m=String(error.message||error);
+      throw new Error(/not allowed|disabled/i.test(m)?'Supabase refuse les nouveaux comptes : dans Supabase > Authentication > Sign In / Providers, active « Allow new users to sign up », puis réessaie.'
+        :/rate limit/i.test(m)?'Trop d\'e-mails envoyés pour l\'instant par Supabase : réessaie dans une heure, ou désactive « Confirm email » (Authentication > Sign In / Providers > Email).'
+        :/password/i.test(m)?'Mot de passe refusé par Supabase : '+m:m)}
+    const u=data.user;if(!u||(u.identities&&!u.identities.length))throw new Error('Un compte existe déjà avec cet e-mail : il est dans la liste ci-dessous.');
+    let ok=false;for(let i=0;i<6&&!ok;i++){const r=await sb.from('profils').update({nom,rubriques:rub}).eq('user_id',u.id).select('user_id');ok=!r.error&&r.data&&r.data.length>0;if(!ok)await new Promise(z=>setTimeout(z,700))}
+    const conf=!data.session;
+    msg.innerHTML=`<strong>Compte créé pour ${esc(email)}.</strong> Donne-lui son mot de passe provisoire : <strong>${esc(pw)}</strong>`+(conf?' — il devra d\'abord cliquer sur le lien de confirmation reçu par e-mail.':'')+(ok?'':' <br>Attention : rubriques non enregistrées (lance rubriques.sql dans Supabase), coche-les dans la liste ci-dessous.');
+    fm.reset();drawAdm()}
+  catch(err){msg.textContent='Erreur : '+(err.message||err)}
+  finally{bt.disabled=false}};
 
 /* ---------- compost ---------- */
 let CT=[],CM=[],cEdit=null,cmEdit=null,cY=null,cmY=null,cRoles=new Set(),cq='',cPlace=null,cmap=null,clayer=null,cFit=false;

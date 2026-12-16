@@ -1054,12 +1054,17 @@ function cYears(){const s=new Set([camp(today())]);CM.forEach(m=>m.date&&s.add(c
 const cProds=()=>{const s=new Set();CT.forEach(t=>String(t.produit||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).forEach(x=>s.add(x)));CM.forEach(m=>m.produit&&s.add(m.produit.trim().toLowerCase()));return [...s].sort()};
 function cRender(){drawCD();drawCT();drawCM();if(cmap)drawCMap();$('#cProdList').innerHTML=cProds().map(p=>`<option value="${esc(p)}">`).join('')}
 
+/* stock actuel (toutes saisons) : pour chaque fournisseur, le plus grand entre son volume (fiche) et ses achats enregistrés, moins toutes les ventes */
+function cStock(){let e=0;for(const t of CT){if(roleOf(t)==='client')continue;const a=CM.filter(m=>m.sens==='achat'&&m.tid===t.id).reduce((x,m)=>x+num(m.t),0);e+=Math.max(num(t.vol),a)}
+  e+=CM.filter(m=>m.sens==='achat'&&!CT.some(t=>t.id===m.tid&&roleOf(t)!=='client')).reduce((x,m)=>x+num(m.t),0);
+  const v=CM.filter(m=>m.sens==='vente').reduce((x,m)=>x+num(m.t),0);return{e,v,s:e-v}}
 function drawCD(){const Y=cYears();if(!cY||!Y.includes(cY))cY=camp(today());
   $('#cYear').innerHTML=Y.map(y=>`<option value="${y}" ${y===cY?'selected':''}>Saison ${y}</option>`).join('');
   const L=CM.filter(m=>camp(m.date)===cY),Ac=L.filter(m=>m.sens==='achat'),Ve=L.filter(m=>m.sens==='vente');
   const s=(l,f)=>l.reduce((a,m)=>a+f(m),0);
   const tA=s(Ac,m=>num(m.t)),tV=s(Ve,m=>num(m.t)),cA=s(Ac,m=>cTot(m)+num(m.transp)),cV=s(Ve,m=>cTot(m)),trV=s(Ve,m=>num(m.transp));
-  $('#cK').innerHTML=`<div><b>${fr(tA,1)} t</b><span>achetées</span><small>${eur(cA)} avec transport</small></div><div><b>${fr(tV,1)} t</b><span>vendues</span><small>${eur(cV)} de ventes</small></div><div><b>${eur(cV-cA-trV)}</b><span>marge (ventes − achats − transports)</span></div><div><b>${fr(tA-tV,1)} t</b><span>stock estimé (achats − ventes)</span></div><div><b>${CT.length}</b><span>contacts</span><small>${CT.filter(t=>roleOf(t)!=='fournisseur').length} clients · ${CT.filter(t=>roleOf(t)!=='client').length} fournisseurs</small></div>`;
+  const stk=cStock();
+  $('#cK').innerHTML=`<div><b>${fr(tA,1)} t</b><span>achetées</span><small>${eur(cA)} avec transport</small></div><div><b>${fr(tV,1)} t</b><span>vendues</span><small>${eur(cV)} de ventes</small></div><div><b>${eur(cV-cA-trV)}</b><span>marge (ventes − achats − transports)</span></div><div><b>${fr(stk.s,1)} t</b><span>stock actuel</span><small>${fr(stk.e,1)} t entrées − ${fr(stk.v,1)} t vendues</small></div><div><b>${CT.length}</b><span>contacts</span><small>${CT.filter(t=>roleOf(t)!=='fournisseur').length} clients · ${CT.filter(t=>roleOf(t)!=='client').length} fournisseurs</small></div>`;
   const top=(l)=>Object.entries(l.reduce((o,m)=>{o[m.tid]=(o[m.tid]||0)+num(m.t);return o},{})).map(([k,v])=>[cNom(k),v]).sort((a,b)=>b[1]-a[1]).slice(0,10);
   bars($('#cTopV'),top(Ve),'t');bars($('#cTopA'),top(Ac),'t');
   const pr=Object.entries(L.reduce((o,m)=>{const k=(m.produit||'non précisé').toLowerCase();o[k]=o[k]||[0,0];o[k][m.sens==='vente'?1:0]+=num(m.t);return o},{}));

@@ -43,6 +43,10 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 .rub a span{color:var(--mute);font-size:15px}
 .rub a.saison{border-top-color:#d6b85c}.rub a.paille{border-top-color:#78843c}.rub a.compost{border-top-color:#6b4f2a}.rub a.admin{border-top-color:#073732}
 nav a.back{color:var(--olivel)}
+.acw{position:relative}
+.ac{position:absolute;left:0;right:0;top:100%;z-index:50;margin-top:4px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;box-shadow:0 6px 18px #0003;max-height:280px;overflow:auto}
+.ac button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:46px;padding:8px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ac button:last-child{border-bottom:0}.ac button:hover,.ac button.on{background:var(--bg)}.ac small{color:var(--mute);font-size:13px}
 .adm td label{display:inline-flex;align-items:center;gap:6px;margin-right:14px;white-space:nowrap;min-height:36px}
 .adm input[type=checkbox]{width:18px;height:18px;min-height:18px;accent-color:var(--olive)}
 #cmap{height:min(62vh,600px);min-height:380px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0}
@@ -321,8 +325,8 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w">Nom / exploitation<input name="nom" required></label>
   <label>Téléphone<input name="tel" type="tel"></label>
   <label>E-mail<input name="email" type="email"></label>
-  <label class="w">Adresse<input name="adresse"></label>
-  <label>Commune<input name="commune"></label>
+  <label class="w acw">Adresse<input name="adresse" placeholder="Commence à taper, puis choisis dans la liste"></label>
+  <label class="acw">Commune<input name="commune"></label>
   <label>Code postal<input name="cp" inputmode="numeric"></label>
   <label class="w"><span>Statut <span id="fStY"></span></span><select name="statut"><option value="vertf">Paille achetée l'an dernier</option><option value="jaune">Peut-être</option><option value="marron">Prospectus laissé</option><option value="bleu">Vu personne</option><option value="orange">Pas intéressé l'an dernier</option><option value="gris">Sans statut</option></select></label>
   <label class="w">Types de paille (séparés par des virgules)<input name="types" placeholder="blé, orge, foin…" list="typesList"></label>
@@ -429,8 +433,8 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label>Produits<input name="produit" placeholder="compost, fumier, fientes…" list="cProdList"></label>
   <label>Téléphone<input name="tel" type="tel"></label>
   <label>E-mail<input name="email" type="email"></label>
-  <label class="w">Adresse<input name="adresse"></label>
-  <label>Commune<input name="commune"></label>
+  <label class="w acw">Adresse<input name="adresse" placeholder="Commence à taper, puis choisis dans la liste"></label>
+  <label class="acw">Commune<input name="commune"></label>
   <label>Code postal<input name="cp" inputmode="numeric"></label>
   <label>Volume (t)<input name="vol" type="number" min="0" step="any" inputmode="decimal"></label>
   <label>Prix habituel (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
@@ -630,7 +634,7 @@ $('#fq').oninput=e=>{S.q=e.target.value;drawF()};
 
 function openF(id){
   const f=F.find(x=>x.id===id)||{};S.editF=id;
-  const fm=$('#fF');fm.reset();
+  const fm=$('#fF');fm.reset();fm._ll=null;
   for(const k of ['nom','tel','email','adresse','commune','cp','types','dispo','prix','ha','tonnes','tha','contact','notes'])if(fm[k])fm[k].value=f[k]??'';
   fm.statut.value=id?stOf(f):'bleu';$('#fStY').textContent=SY+(id?' (en '+prevY()+' : '+STATUTS[stY(f,prevY())].l+')':'');
   {const auto=!!(id&&P.some(p=>p.fid===id));for(const k of ['ha','tonnes','tha'])fm[k].readOnly=auto;
@@ -649,9 +653,10 @@ $('#fF').onsubmit=async e=>{
   o.stY={...(old&&old.stY||{}),[SY]:fm.statut.value};if(SY===ST0)o.statut=fm.statut.value;
   if(!o.nom)return;
   const moved=!old||old.commune!==o.commune||old.cp!==o.cp;
-  if(moved&&!(old&&!o.commune)){o.lat=null;o.lon=null}
+  const ll=llPick(fm,o);
+  if(ll){o.lat=ll.lat;o.lon=ll.lon}else if(moved&&!(old&&!o.commune)){o.lat=null;o.lon=null}
   $('#dF').close();await put('fournisseurs',o);
-  if(moved&&o.commune)geocode(o);
+  if(moved&&o.commune&&!ll)geocode(o);
 };
 $('#delF').onclick=()=>{const f=F.find(x=>x.id===S.editF);if(!f)return;$('#dF').close();del('fournisseurs',f.id);toast(f.nom+' supprimé',()=>put('fournisseurs',f))};
 $('#placeF').onclick=()=>{const f=F.find(x=>x.id===S.editF);if(!f)return;$('#dF').close();S.placing=f.id;document.body.classList.add('placing');location.hash='carte';
@@ -1004,6 +1009,30 @@ function kpis(){const y=camp(today());const L=A.filter(a=>camp(a.date)===y);
   $('#typesList').innerHTML=allTypes().map(t=>`<option value="${esc(t)}">`).join('')}
 function render(){sYearSel();kpis();drawMap();drawF();drawA();drawM();drawD();drawP()}
 
+/* ---------- adresses : suggestions cliquables (Base Adresse Nationale) ---------- */
+function addrAC(fm){const box=document.createElement('div');box.className='ac';box.hidden=true;box.setAttribute('role','listbox');
+  let tm=null,seq=0,items=[],sel=-1;
+  const pick=f=>{const p=f.properties,c=f.geometry.coordinates;
+    if(p.type==='municipality')fm.commune.value=p.city||p.name;else{fm.adresse.value=p.name;fm.commune.value=p.city}
+    fm.cp.value=p.postcode||'';box.hidden=true;
+    fm._ll={lat:+c[1].toFixed(5),lon:+c[0].toFixed(5),adresse:fm.adresse.value,commune:fm.commune.value,cp:fm.cp.value}};
+  const show=(inp,L)=>{items=L;sel=-1;if(!L.length){box.hidden=true;return}inp.parentElement.append(box);
+    box.innerHTML=L.map((f,i)=>{const p=f.properties,dep=String(p.context||'').split(',').slice(1).join(',').trim();
+      return `<button type="button" role="option" data-i="${i}"><strong>${esc(p.type==='municipality'?p.city||p.name:p.name)}</strong><small>${esc([p.postcode,p.type==='municipality'?'':p.city,dep].filter(Boolean).join(' · '))}</small></button>`}).join('');
+    box.hidden=false;box.querySelectorAll('button').forEach(b=>b.onpointerdown=e=>{e.preventDefault();pick(items[+b.dataset.i])})};
+  const go=(inp,type)=>{clearTimeout(tm);const q=inp.value.trim();if(q.length<3){box.hidden=true;return}
+    tm=setTimeout(async()=>{const my=++seq;try{let u='https://api-adresse.data.gouv.fr/search/?limit=6&autocomplete=1&q='+encodeURIComponent(q);if(type)u+='&type='+type;
+      const j=await fetch(u).then(r=>r.json());if(my===seq&&document.activeElement===inp)show(inp,j.features||[])}catch(e){}},220)};
+  for(const [n,type] of [['adresse',''],['commune','municipality']]){const inp=fm[n];inp.setAttribute('autocomplete','off');
+    inp.addEventListener('input',()=>go(inp,type));
+    inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,200));
+    inp.addEventListener('keydown',e=>{if(box.hidden||!items.length)return;const B=box.querySelectorAll('button');
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;B.forEach((b,i)=>b.classList.toggle('on',i===sel));B[sel].scrollIntoView({block:'nearest'})}
+      else if(e.key==='Enter'&&sel>=0){e.preventDefault();pick(items[sel])}
+      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();box.hidden=true}})}}
+const llPick=(fm,o)=>{const l=fm._ll;return l&&l.commune===o.commune&&l.cp===o.cp&&l.adresse===(o.adresse||'')?l:null};
+addrAC($('#fF'));addrAC($('#fCT'));
+
 /* ---------- rubriques et droits ---------- */
 const RUB={
   saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes.',h:'Saison <span>· parcelles</span>',v:['parcelles']},
@@ -1120,7 +1149,7 @@ $('#cYear').onchange=e=>{cY=e.target.value;drawCD()};
 $('#cmYear').onchange=e=>{cmY=e.target.value;drawCM()};$('#cmSens').onchange=drawCM;
 $('#cq').oninput=e=>{cq=e.target.value;drawCT()};
 
-function openCT(id){const t=CT.find(x=>x.id===id)||{role:'fournisseur'};cEdit=id;const fm=$('#fCT');fm.reset();
+function openCT(id){const t=CT.find(x=>x.id===id)||{role:'fournisseur'};cEdit=id;const fm=$('#fCT');fm.reset();fm._ll=null;
   for(const k of ['nom','role','produit','tel','email','adresse','commune','cp','vol','prix','notes'])if(t[k]!=null)fm[k].value=t[k];
   $('#dCTt').textContent=id?'Modifier le contact':'Nouveau contact compost';
   $('#delCT').hidden=!id;$('#placeCT').hidden=!id;$('#histCT').hidden=!id||!sb;
@@ -1129,9 +1158,9 @@ function openCT(id){const t=CT.find(x=>x.id===id)||{role:'fournisseur'};cEdit=id
 $('#addCT').onclick=()=>openCT(null);$('#cancelCT').onclick=()=>$('#dCT').close();
 $('#fCT').onsubmit=async e=>{e.preventDefault();const fm=e.target;const old=CT.find(x=>x.id===cEdit);const o={...(old||{}),id:cEdit||uid()};
   for(const k of ['nom','role','produit','tel','email','adresse','commune','cp','vol','prix','notes'])o[k]=String(fm[k].value).trim();if(!o.nom)return;
-  const moved=!old||old.commune!==o.commune||old.cp!==o.cp||old.adresse!==o.adresse;if(moved){o.lat=null;o.lon=null}
+  const moved=!old||old.commune!==o.commune||old.cp!==o.cp||old.adresse!==o.adresse;const ll=llPick(fm,o);if(ll){o.lat=ll.lat;o.lon=ll.lon}else if(moved){o.lat=null;o.lon=null}
   $('#dCT').close();await cput('compost_tiers',o);toast(old?'Contact enregistré':'Contact ajouté');
-  if(moved&&o.commune)cGeocode(o)};
+  if(moved&&o.commune&&!ll)cGeocode(o)};
 $('#delCT').onclick=()=>{const t=CT.find(x=>x.id===cEdit);if(!t)return;
   const n=CM.filter(m=>m.tid===t.id).length;if(n&&!confirm(t.nom+' a '+n+' achat(s)/vente(s). Supprimer quand même le contact ?'))return;
   $('#dCT').close();cdel('compost_tiers',t.id);toast(t.nom+' supprimé',()=>cput('compost_tiers',t))};

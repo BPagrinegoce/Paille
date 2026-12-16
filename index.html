@@ -481,6 +481,14 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
     <button class="btn p" value="ok">Enregistrer</button>
   </div>
 </form></dialog>
+<dialog id="dPw"><form method="dialog" id="fPw">
+  <h3>Choisis ton mot de passe</h3>
+  <p class="w note" style="margin:-4px 0 4px">C'est ta première connexion : remplace le mot de passe provisoire par le tien. Il te servira les prochaines fois.</p>
+  <label class="w">Nouveau mot de passe<input name="p1" type="password" required minlength="8" autocomplete="new-password"></label>
+  <label class="w">Le retaper<input name="p2" type="password" required minlength="8" autocomplete="new-password"></label>
+  <p class="w note" id="pwMsg">8 caractères minimum.</p>
+  <div class="act"><button class="btn p" value="ok">Enregistrer mon mot de passe</button></div>
+</form></dialog>
 <div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastU" hidden>Annuler</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1099,7 +1107,7 @@ $('#fNew').onsubmit=async e=>{e.preventDefault();if(!sb)return;const fm=e.target
   const email=fm.email.value.trim().toLowerCase(),pw=fm.pw.value,nom=fm.nom.value.trim(),rub=[...fm.querySelectorAll('input[data-r]:checked')].map(x=>x.dataset.r);
   bt.disabled=true;msg.textContent='Création du compte…';
   try{const c2=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'bp-creation-compte'}});
-    const{data,error}=await c2.auth.signUp({email,password:pw});
+    const{data,error}=await c2.auth.signUp({email,password:pw,options:{data:{mdp_provisoire:true}}});
     if(error){const m=String(error.message||error);
       throw new Error(/not allowed|disabled/i.test(m)?'Supabase refuse les nouveaux comptes : dans Supabase > Authentication > Sign In / Providers, active « Allow new users to sign up », puis réessaie.'
         :/rate limit/i.test(m)?'Trop d\'e-mails envoyés pour l\'instant par Supabase : réessaie dans une heure, ou désactive « Confirm email » (Authentication > Sign In / Providers > Email).'
@@ -1107,10 +1115,19 @@ $('#fNew').onsubmit=async e=>{e.preventDefault();if(!sb)return;const fm=e.target
     const u=data.user;if(!u||(u.identities&&!u.identities.length))throw new Error('Un compte existe déjà avec cet e-mail : il est dans la liste ci-dessous.');
     let ok=false;for(let i=0;i<6&&!ok;i++){const r=await sb.from('profils').update({nom,rubriques:rub}).eq('user_id',u.id).select('user_id');ok=!r.error&&r.data&&r.data.length>0;if(!ok)await new Promise(z=>setTimeout(z,700))}
     const conf=!data.session;
-    msg.innerHTML=`<strong>Compte créé pour ${esc(email)}.</strong> Donne-lui son mot de passe provisoire : <strong>${esc(pw)}</strong>`+(conf?' — il devra d\'abord cliquer sur le lien de confirmation reçu par e-mail.':'')+(ok?'':' <br>Attention : rubriques non enregistrées (lance rubriques.sql dans Supabase), coche-les dans la liste ci-dessous.');
+    msg.innerHTML=`<strong>Compte créé pour ${esc(email)}.</strong> Donne-lui son mot de passe provisoire : <strong>${esc(pw)}</strong> (on lui demandera d\'en choisir un à sa première connexion)`+(conf?' — il devra d\'abord cliquer sur le lien de confirmation reçu par e-mail.':'')+(ok?'':' <br>Attention : rubriques non enregistrées (lance rubriques.sql dans Supabase), coche-les dans la liste ci-dessous.');
     fm.reset();drawAdm()}
   catch(err){msg.textContent='Erreur : '+(err.message||err)}
   finally{bt.disabled=false}};
+
+/* première connexion avec un mot de passe provisoire : la personne choisit le sien */
+function askPw(){const d=$('#dPw');d.oncancel=e=>e.preventDefault();$('#fPw').reset();$('#pwMsg').textContent='8 caractères minimum.';if(!d.open)d.showModal()}
+$('#fPw').onsubmit=async e=>{e.preventDefault();const fm=e.target,m=$('#pwMsg'),bt=fm.querySelector('button');
+  if(fm.p1.value!==fm.p2.value){m.textContent='Les deux mots de passe ne sont pas identiques.';return}
+  bt.disabled=true;m.textContent='Enregistrement…';
+  const{error}=await sb.auth.updateUser({password:fm.p1.value,data:{mdp_provisoire:false}});bt.disabled=false;
+  if(error){const t=String(error.message||error);m.textContent=/different/i.test(t)?'Choisis un mot de passe différent du provisoire.':/weak|short|least/i.test(t)?'Mot de passe trop faible : '+t:'Erreur : '+t;return}
+  ME.tmp=false;$('#dPw').close();toast('Mot de passe enregistré')};
 
 /* ---------- compost ---------- */
 let CT=[],CM=[],cEdit=null,cmEdit=null,cY=null,cmY=null,cRoles=new Set(),cq='',cPlace=null,cmap=null,clayer=null,cFit=false;
@@ -1275,7 +1292,7 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
       .subscribe(st=>{if(st==='SUBSCRIBED')load()});
     load();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
-async function loadMe(){try{const{data:{user}}=await sb.auth.getUser();ME.id=user.id;ME.email=user.email||'';
+async function loadMe(){try{const{data:{user}}=await sb.auth.getUser();ME.id=user.id;ME.email=user.email||'';ME.tmp=!!(user.user_metadata&&user.user_metadata.mdp_provisoire);
     const{data,error}=await sb.from('profils').select('admin,rubriques,nom').eq('user_id',user.id).maybeSingle();
     if(error){ME.rubriques=['saison','paille'];ME.admin=false;console.warn('profils',error.message)}
     else if(data){ME.admin=!!data.admin;ME.rubriques=data.rubriques||[];ME.nom=data.nom||''}else ME.rubriques=[]}
@@ -1284,6 +1301,7 @@ async function loadMe(){try{const{data:{user}}=await sb.auth.getUser();ME.id=use
 async function start(){db=mkDb();$('#logout').hidden=false;setSync('Connexion…');
   const first=!location.hash||location.hash==='#accueil';
   await loadMe();
+  if(ME.tmp)askPw();
   const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}
   const got=new Set();const done=t=>{got.add(t);if(got.size>=want.size)setSync('Enregistré en ligne')};if(!want.size)setSync('');
   if(want.has('fournisseurs'))db.collection('fournisseurs').onSnapshot(s=>{const fst=!F.length;F=s.docs.map(x=>({...x.data(),id:x.id}));render();done('fournisseurs');if(fst)syncAll()},e=>setSync('Erreur de connexion : '+(e.message||e)));

@@ -1063,7 +1063,7 @@ function drawCD(){const Y=cYears();if(!cY||!Y.includes(cY))cY=camp(today());
   const L=CM.filter(m=>camp(m.date)===cY),Ac=L.filter(m=>m.sens==='achat'),Ve=L.filter(m=>m.sens==='vente');
   const s=(l,f)=>l.reduce((a,m)=>a+f(m),0);
   const stk=cStock();
-  $('#cK').innerHTML=`<div><b>${fr(stk.e,1)} t</b><span>achetées</span><small>${eur(stk.c)}</small></div><div><b>${fr(stk.v,1)} t</b><span>vendues</span><small>${eur(stk.cv)} de ventes</small></div><div><b>${eur(stk.cv-stk.c)}</b><span>marge (ventes − achats)</span></div><div><b>${fr(stk.s,1)} t</b><span>stock actuel</span></div><div><b>${CT.length}</b><span>contacts</span><small>${CT.filter(t=>roleOf(t)!=='fournisseur').length} clients · ${CT.filter(t=>roleOf(t)!=='client').length} fournisseurs</small></div>`;
+  $('#cK').innerHTML=`<div><b>${fr(stk.e,1)} t</b><span>achetées</span><small>${eur(stk.c)}</small></div><div><b>${fr(stk.v,1)} t</b><span>vendues</span><small>${eur(stk.cv)} de ventes</small></div><div><b>${eur(stk.cv-stk.c)}</b><span>marge (ventes − achats)</span></div><div><b>${fr(stk.s,1)} t</b><span>stock actuel</span></div>`;
   const top=(l)=>Object.entries(l.reduce((o,m)=>{o[m.tid]=(o[m.tid]||0)+num(m.t);return o},{})).map(([k,v])=>[cNom(k),v]).sort((a,b)=>b[1]-a[1]).slice(0,10);
   bars($('#cTopV'),top(Ve),'t');bars($('#cTopA'),top(Ac),'t');
   const pr=Object.entries(L.reduce((o,m)=>{const k=(m.produit||'non précisé').toLowerCase();o[k]=o[k]||[0,0];o[k][m.sens==='vente'?1:0]+=num(m.t);return o},{}));

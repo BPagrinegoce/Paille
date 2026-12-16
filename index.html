@@ -203,7 +203,7 @@ textarea{min-height:110px;resize:vertical}
 </section>
 
 <section class="view" id="v-carte">
-  <div class="bar"><h2>Carte des fournisseurs</h2><div class="chips" id="mapFilter"></div></div>
+  <div class="bar"><h2>Carte des fournisseurs</h2><select class="sYear" style="max-width:200px" aria-label="Saison des statuts"></select><div class="chips" id="mapFilter"></div></div>
   <div class="chips" id="mapSt" style="margin:-4px 0 12px" aria-label="Filtrer par statut"></div>
   <div class="mapwrap">
     <div id="map" role="region" aria-label="Carte"></div>
@@ -214,6 +214,7 @@ textarea{min-height:110px;resize:vertical}
 
 <section class="view" id="v-fournisseurs">
   <div class="bar"><h2>Fournisseurs</h2>
+    <select class="sYear" style="max-width:200px" aria-label="Saison des statuts"></select>
     <input id="fq" type="search" placeholder="Rechercher (nom, commune, type…)" style="max-width:320px">
     <button class="btn p" id="addF">+ Fournisseur</button>
   </div>
@@ -322,7 +323,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w">Adresse<input name="adresse"></label>
   <label>Commune<input name="commune"></label>
   <label>Code postal<input name="cp" inputmode="numeric"></label>
-  <label class="w">Statut<select name="statut"><option value="vertf">Paille achetée l'an dernier</option><option value="jaune">Peut-être</option><option value="marron">Prospectus laissé</option><option value="bleu">Vu personne</option><option value="orange">Pas intéressé l'an dernier</option><option value="gris">Sans statut</option></select></label>
+  <label class="w"><span>Statut <span id="fStY"></span></span><select name="statut"><option value="vertf">Paille achetée l'an dernier</option><option value="jaune">Peut-être</option><option value="marron">Prospectus laissé</option><option value="bleu">Vu personne</option><option value="orange">Pas intéressé l'an dernier</option><option value="gris">Sans statut</option></select></label>
   <label class="w">Types de paille (séparés par des virgules)<input name="types" placeholder="blé, orge, foin…" list="typesList"></label>
   <label>Dispo estimée (t)<input name="dispo" type="number" step="0.1" min="0"></label>
   <label>Prix demandé (€/t)<input name="prix" type="number" step="1" min="0"></label>
@@ -483,7 +484,14 @@ const ST={a:'En cours',s:'Contrat signé',v:'Validé sans contrat'};
 /* code couleurs repris de la carte My Maps « Contacts fournisseurs » */
 const STATUTS={vertf:{c:'#74A255',l:'Paille achetée l\'an dernier'},jaune:{c:'#F8DA3F',l:'Peut-être'},marron:{c:'#94776B',l:'Prospectus laissé'},bleu:{c:'#3FA0D7',l:'Vu personne'},orange:{c:'#E87539',l:'Pas intéressé l\'an dernier'},gris:{c:'#B1B1B1',l:'Sans statut'}};
 const ALIAS={vert:'vertf',rouge:'orange'};
-const stOf=f=>{const s=ALIAS[f.statut]||f.statut;return STATUTS[s]?s:'gris'};
+/* statut par saison : f.stY = {'2026':'vertf', '2027':…}. L'ancien champ « statut » vaut pour 2026. Saison sans statut = gris. */
+const ST0='2026';let SY=null;
+const stY=(f,y)=>{y=String(y||SY||camp(today()));let s=(f.stY||{})[y];if(s==null&&y===ST0)s=f.statut;s=ALIAS[s]||s;return STATUTS[s]?s:'gris'};
+const stOf=f=>stY(f);
+const prevY=()=>String(+(SY||camp(today()))-1);
+function sYears(){const s=new Set([ST0,camp(today())]);F.forEach(f=>Object.keys(f.stY||{}).forEach(y=>s.add(y)));return [...s].sort().reverse()}
+function sYearSel(){if(!SY)SY=camp(today());const h=sYears().map(y=>`<option value="${y}" ${y===SY?'selected':''}>Statuts ${y}</option>`).join('');
+  document.querySelectorAll('.sYear').forEach(el=>{el.innerHTML=h;el.onchange=e=>{SY=e.target.value;render()}})}
 const stMatch=(f,set)=>!set.size||set.has(stOf(f));
 function stChips(el,set,cb){const n={};F.forEach(f=>{const k=stOf(f);n[k]=(n[k]||0)+1});
   el.innerHTML=Object.entries(STATUTS).filter(([k])=>n[k]).map(([k,v])=>`<button class="chip" aria-pressed="${set.has(k)}" data-s="${k}"><span class="dot" style="background:${v.c}"></span>${esc(v.l)} · ${n[k]}</button>`).join('');
@@ -575,7 +583,7 @@ let fitted=true;
 const ICONS={};
 const pinIcon=c=>ICONS[c]||(ICONS[c]=L.divIcon({className:'mk',iconSize:[26,36],iconAnchor:[13,35],popupAnchor:[0,-32],tooltipAnchor:[12,-20],
   html:`<svg width="26" height="36" viewBox="0 0 26 36" aria-hidden="true"><path d="M13 1C6.4 1 1 6.3 1 12.9c0 8.6 10.4 20.6 11.2 21.6a1 1 0 0 0 1.6 0C14.6 33.5 25 21.5 25 12.9 25 6.3 19.6 1 13 1z" fill="${c}" stroke="#072824" stroke-width="1.5"/><circle cx="13" cy="13" r="4.5" fill="#fff"/></svg>`}));
-const pinColor=f=>f.statut?STATUTS[stOf(f)].c:(typesOf(f)[0]?colorOf(typesOf(f)[0]):'#d6b85c');
+const pinColor=f=>STATUTS[stOf(f)].c;
 function drawMap(){
   chips($('#mapFilter'),S.mapTypes,drawMap);stChips($('#mapSt'),S.mapSt,drawMap);
   const list=F.filter(f=>match(f,S.mapTypes)&&stMatch(f,S.mapSt)).sort((a,b)=>a.nom.localeCompare(b.nom));
@@ -584,18 +592,19 @@ function drawMap(){
       const t=typesOf(f)[0];
       const m=L.marker([f.lat,f.lon],{icon:pinIcon(pinColor(f)),title:f.nom,riseOnHover:true});
       const p=document.createElement('div');
-      p.innerHTML=`<strong></strong><br><span class="t1"></span><br><span class="t2"></span><div class="pact"><a class="pb call">Appeler</a><a class="pb go" target="_blank" rel="noopener">Itinéraire</a></div><a class="g" target="_blank" rel="noopener">Satellite Google</a> · <a class="i" target="_blank" rel="noopener">Géoportail IGN</a>`;
+      p.innerHTML=`<strong></strong><br><span class="t1"></span><div class="t0" style="margin:4px 0"></div><span class="t2"></span><div class="pact"><a class="pb call">Appeler</a><a class="pb go" target="_blank" rel="noopener">Itinéraire</a></div><a class="g" target="_blank" rel="noopener">Satellite Google</a> · <a class="i" target="_blank" rel="noopener">Géoportail IGN</a>`;
       p.querySelector('.g').href=satG(f);p.querySelector('.i').href=satI(f);
       p.querySelector('strong').textContent=f.nom;
       p.querySelector('.t1').textContent=[f.commune,f.cp].filter(Boolean).join(' ')+(f.tel?' · '+f.tel:'');
-      p.querySelector('.t2').textContent=['Statut : '+STATUTS[stOf(f)].l,f.ha?f.ha+' ha':'',f.tha?f.tha+' t/ha':'',typesOf(f).join(', '),f.dispo?f.dispo+' t dispo':'',f.prix?f.prix+' €/t':''].filter(Boolean).join(' · ');
+      p.querySelector('.t0').innerHTML='<strong>'+esc(SY)+'</strong> : '+esc(STATUTS[stOf(f)].l)+'<br><strong>'+esc(prevY())+'</strong> : '+esc(STATUTS[stY(f,prevY())].l);
+      p.querySelector('.t2').textContent=[f.ha?f.ha+' ha':'',f.tha?f.tha+' t/ha':'',typesOf(f).join(', '),f.dispo?f.dispo+' t dispo':'',f.prix?f.prix+' €/t':''].filter(Boolean).join(' · ');
       {const tel=telFmt(String(f.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0]),c=p.querySelector('.call');
         if(tel.replace(/\D/g,'').length>=9){c.href='tel:'+tel;c.textContent='Appeler '+String(f.tel).split(/\s*[\/;,]\s*|\s+ou\s+/)[0]}else{c.remove()}
         p.querySelector('.go').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+f.lat+','+f.lon;}
       m.bindPopup(p);m.bindTooltip(f.nom);m.addTo(layer);m._fid=f.id});
     if(!fitted&&layer.getLayers().length){map.fitBounds(layer.getBounds().pad(.3),{maxZoom:9});fitted=true}}
   const el=$('#mapList');
-  el.innerHTML=list.length?list.map(f=>`<button class="pin" data-id="${esc(f.id)}"><strong><span class="dot" style="background:${pinColor(f)}"></span>${esc(f.nom)}</strong><small>${esc([f.commune,f.cp].filter(Boolean).join(' '))}${isFinite(f.lat)&&f.lat!==null?'':' · pas encore placé'}${f.dispo?' · '+esc(f.dispo)+' t':''}</small></button>`).join(''):`<div class="empty">Aucun fournisseur.<br><button class="btn p" style="margin-top:10px" id="add0">+ Ajouter le premier</button></div>`;
+  el.innerHTML=list.length?list.map(f=>`<button class="pin" data-id="${esc(f.id)}"><strong><span class="dot" style="background:${pinColor(f)}"></span>${esc(f.nom)}</strong><small>${esc([f.commune,f.cp].filter(Boolean).join(' '))}${isFinite(f.lat)&&f.lat!==null?'':' · pas encore placé'}${f.dispo?' · '+esc(f.dispo)+' t':''}<br>${esc(prevY())} : ${esc(STATUTS[stY(f,prevY())].l)}</small></button>`).join(''):`<div class="empty">Aucun fournisseur.<br><button class="btn p" style="margin-top:10px" id="add0">+ Ajouter le premier</button></div>`;
   el.querySelectorAll('.pin').forEach(b=>b.onclick=()=>{const f=F.find(x=>x.id===b.dataset.id);
     if(f&&isFinite(f.lat)&&f.lat!==null&&layer){const m=layer.getLayers().find(l=>l._fid===f.id);map.setView([f.lat,f.lon],10);m&&m.openPopup()}else openF(b.dataset.id)});
   const a0=$('#add0');if(a0)a0.onclick=()=>openF(null);
@@ -609,7 +618,7 @@ function drawF(){
   const list=F.filter(f=>!q||[f.nom,f.adresse,f.commune,f.cp,f.types,f.notes,f.tel,STATUTS[stOf(f)].l].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.nom.localeCompare(b.nom));
   const bought=id=>A.filter(a=>a.fid===id).reduce((s,a)=>s+num(a.t),0);
   $('#tF').innerHTML=`<thead><tr><th>Nom</th><th>Statut</th><th>Commune</th><th>Téléphone</th><th>Paille</th><th>Dernier contact</th><th class="ed"><span class="sr">Itinéraire</span></th><th class="ed"><span class="sr">Modifier</span></th></tr></thead><tbody>`+
-   (list.length?list.map(f=>`<tr data-id="${esc(f.id)}" style="cursor:pointer"><td><strong>${esc(f.nom)}</strong></td><td><span class="dot" style="background:${STATUTS[stOf(f)].c}"></span>${esc(STATUTS[stOf(f)].l)}</td><td>${esc([f.commune,f.cp].filter(Boolean).join(' '))}</td><td>${telLinks(f.tel)}</td><td>${esc(typesOf(f).join(', '))}${f.ha?'<br><small class="note">'+esc(f.ha)+' ha'+(f.tha?' · '+esc(f.tha)+' t/ha':'')+'</small>':''}</td><td>${esc(fmtD(f.contact))}</td><td class="ed">${routeOf(f)?`<a class="edb" href="${esc(routeOf(f))}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(f.nom)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg></a>`:''}</td><td class="ed"><button type="button" class="edb" data-e="${esc(f.id)}" title="Modifier la fiche" aria-label="Modifier la fiche de ${esc(f.nom)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></td></tr>`).join('')
+   (list.length?list.map(f=>`<tr data-id="${esc(f.id)}" style="cursor:pointer"><td><strong>${esc(f.nom)}</strong></td><td><span class="dot" style="background:${STATUTS[stOf(f)].c}"></span>${esc(STATUTS[stOf(f)].l)}<br><small class="note">${esc(prevY())} : ${esc(STATUTS[stY(f,prevY())].l)}</small></td><td>${esc([f.commune,f.cp].filter(Boolean).join(' '))}</td><td>${telLinks(f.tel)}</td><td>${esc(typesOf(f).join(', '))}${f.ha?'<br><small class="note">'+esc(f.ha)+' ha'+(f.tha?' · '+esc(f.tha)+' t/ha':'')+'</small>':''}</td><td>${esc(fmtD(f.contact))}</td><td class="ed">${routeOf(f)?`<a class="edb" href="${esc(routeOf(f))}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(f.nom)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg></a>`:''}</td><td class="ed"><button type="button" class="edb" data-e="${esc(f.id)}" title="Modifier la fiche" aria-label="Modifier la fiche de ${esc(f.nom)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></td></tr>`).join('')
    :`<tr><td colspan="8"><div class="empty">${F.length?'Aucun résultat.':'Aucun fournisseur pour l\'instant. Clique sur « + Fournisseur ».'}</div></td></tr>`)+'</tbody>';
   $('#tF').querySelectorAll('tr[data-id]').forEach(r=>r.onclick=e=>{if(e.target.closest('a,button'))return;openF(r.dataset.id)});
   $('#tF').querySelectorAll('.edb').forEach(b=>b.onclick=e=>{e.stopPropagation();openF(b.dataset.e)});
@@ -620,7 +629,7 @@ function openF(id){
   const f=F.find(x=>x.id===id)||{};S.editF=id;
   const fm=$('#fF');fm.reset();
   for(const k of ['nom','tel','email','adresse','commune','cp','types','dispo','prix','ha','tonnes','tha','contact','notes'])if(fm[k])fm[k].value=f[k]??'';
-  fm.statut.value=id?stOf(f):'bleu';
+  fm.statut.value=id?stOf(f):'bleu';$('#fStY').textContent=SY+(id?' (en '+prevY()+' : '+STATUTS[stY(f,prevY())].l+')':'');
   {const auto=!!(id&&P.some(p=>p.fid===id));for(const k of ['ha','tonnes','tha'])fm[k].readOnly=auto;
     $('#haNote').textContent=auto?'Surface, tonnage et moyenne calculés automatiquement depuis ses parcelles de la saison '+(f.haSaison||'')+' (onglet Parcelles).':''}
   $('#dFt').textContent=id?'Modifier le fournisseur':'Nouveau fournisseur';
@@ -634,7 +643,7 @@ $('#fF').onsubmit=async e=>{
   e.preventDefault();const fm=e.target;const old=F.find(x=>x.id===S.editF);
   const o={...(old||{}),id:S.editF||uid()};
   for(const k of ['nom','tel','email','adresse','commune','cp','types','dispo','prix','ha','tonnes','tha','contact','notes'])o[k]=String(fm[k].value).trim();
-  o.statut=fm.statut.value;
+  o.stY={...(old&&old.stY||{}),[SY]:fm.statut.value};if(SY===ST0)o.statut=fm.statut.value;
   if(!o.nom)return;
   const moved=!old||old.commune!==o.commune||old.cp!==o.cp;
   if(moved&&!(old&&!o.commune)){o.lat=null;o.lon=null}
@@ -890,7 +899,8 @@ const HD={
   parcelles:{q:'la parcelle',L:{fid:'Fournisseur',nom:'Nom',saison:'Saison',type:'Culture',statut:'Statut',ha:'Surface (ha)',bottes:'Bottes pressées',bBarg:'Bottes bargées',bRam:'Bottes ramassées',cBarg:'Cassées au bargage',cRam:'Cassées au ramassage',cRep:'Cassées repassées',cPerdue:'Cassées perdues',cLieu:'Lieu des cassées',rChamp:'Repassées au champ',rPresse:'Repassées à la presse',t:'Tonnage (t)',notes:'Notes'},
     v:{fid:fNom,statut:v=>(PS[v]||{}).l||v},geo:['lat','lon','poly']},
   fournisseurs:{q:'le fournisseur',L:{nom:'Nom',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',statut:'Statut',types:'Types de paille',dispo:'Dispo estimée (t)',prix:'Prix demandé (€/t)',ha:'Surface (ha)',tonnes:'Tonnage (t)',tha:'Tonnage moyen (t/ha)',contact:'Dernier contact',notes:'Notes'},
-    v:{statut:v=>(STATUTS[v]||{}).l||v,contact:v=>fmtD(v)},geo:['lat','lon']},
+    v:{statut:v=>(STATUTS[v]||{}).l||v,contact:v=>fmtD(v)},geo:['lat','lon'],
+    x:(a,b)=>{const o=[];for(const y of new Set([...Object.keys(a.stY||{}),...Object.keys(b.stY||{})].sort())){const u=(a.stY||{})[y],w=(b.stY||{})[y];if(u!==w)o.push(`<li><strong>Statut ${esc(y)}</strong> : ${esc(u?(STATUTS[u]||{}).l||u:'—')} → ${esc(w?(STATUTS[w]||{}).l||w:'—')}</li>`)}return o}},
   achats:{q:'l\'achat',L:{fid:'Fournisseur',date:'Date',type:'Type de paille',ha:'Surface (ha)',t:'Tonnage (t)',prix:'Prix (€/t)',statut:'Statut',acv:'Acompte',notes:'Notes'},
     v:{fid:fNom,date:v=>fmtD(v),statut:v=>ST[v]||v,acv:v=>v===true||v==='true'?'oui':'non'},geo:[]},
   compost_tiers:{q:'le contact',L:{nom:'Nom',role:'Rôle',produit:'Produits',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',vol:'Volume (t)',prix:'Prix (€/t)',notes:'Notes'},
@@ -900,6 +910,7 @@ const HD={
 function hDiff(t,a,b){const D=HD[t];a=a||{};b=b||{};const out=[];
   const val=(k,v)=>v==null||v===''?'—':D.v[k]?String(D.v[k](v)):String(v);
   for(const k of Object.keys(D.L)){const x=a[k]??'',y=b[k]??'';if(String(x)!==String(y))out.push(`<li><strong>${esc(D.L[k])}</strong> : ${esc(val(k,x))} → ${esc(val(k,y))}</li>`)}
+  if(D.x)out.push(...D.x(a,b));
   if(D.geo.some(k=>JSON.stringify(a[k]??null)!==JSON.stringify(b[k]??null)))out.push('<li><strong>Emplacement</strong> changé sur la carte</li>');
   return out}
 async function openH(t,id,sub){if(!sb||!id)return;const D=HD[t];
@@ -988,7 +999,7 @@ function kpis(){const y=camp(today());const L=A.filter(a=>camp(a.date)===y);
   const t=L.reduce((s,a)=>s+num(a.t),0),e=L.reduce((s,a)=>s+num(a.t)*num(a.prix),0);
   $('#kF').textContent=F.length;$('#kT').textContent=t.toLocaleString('fr-FR',{maximumFractionDigits:1})+' t';$('#kE').textContent=eur(e);$('#kP').textContent=L.reduce((s,a)=>s+num(a.ha),0).toLocaleString('fr-FR',{maximumFractionDigits:0})+' ha';
   $('#typesList').innerHTML=allTypes().map(t=>`<option value="${esc(t)}">`).join('')}
-function render(){kpis();drawMap();drawF();drawA();drawM();drawD();drawP()}
+function render(){sYearSel();kpis();drawMap();drawF();drawA();drawM();drawD();drawP()}
 
 /* ---------- rubriques et droits ---------- */
 const RUB={

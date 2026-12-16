@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Achats de paille · BP Agri Négoce</title>
+<title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#073732"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,6 +36,18 @@ header h1{font-style:italic}header h1 span{color:var(--olivel)}
 nav{max-width:1240px;margin:auto;padding:10px 16px 0;display:flex;gap:4px;overflow-x:auto}
 nav a{flex:none;padding:10px 16px;min-height:44px;text-decoration:none;color:#fff;font-weight:600;border-radius:8px 8px 0 0}
 nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.rub{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:6px}
+.rub a{display:flex;flex-direction:column;gap:6px;padding:22px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);text-decoration:none;color:var(--ink);min-height:150px;border-top:6px solid var(--olive)}
+.rub a:hover{border-color:var(--olive);box-shadow:0 2px 10px #0002}
+.rub a b{font:700 30px/1.05 "Barlow Condensed",sans-serif;color:light-dark(var(--green),#eef1e4)}
+.rub a span{color:var(--mute);font-size:15px}
+.rub a.saison{border-top-color:#d6b85c}.rub a.paille{border-top-color:#78843c}.rub a.compost{border-top-color:#6b4f2a}.rub a.admin{border-top-color:#073732}
+nav a.back{color:var(--olivel)}
+.adm td label{display:inline-flex;align-items:center;gap:6px;margin-right:14px;white-space:nowrap;min-height:36px}
+.adm input[type=checkbox]{width:18px;height:18px;min-height:18px;accent-color:var(--olive)}
+#cmap{height:min(62vh,600px);min-height:380px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0}
+.placingC #cmap{cursor:crosshair;outline:3px solid var(--olive)}
+
 .kpis{max-width:1240px;margin:auto;padding:14px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .kpi b{display:block;font:700 clamp(26px,4vw,38px)/1 "Barlow Condensed",sans-serif;color:light-dark(var(--green),var(--olivel))}
 .kpi span{color:var(--mute);font-size:14px}
@@ -50,7 +62,7 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 </style>
 <div id="login" hidden><form id="fLogin">
   <img src="logo.png" alt="BP Agri Négoce" width="180" height="180" style="align-self:center;border-radius:12px">
-  <h2>Achats de paille</h2><small class="note">version 3</small>
+  <h2>BP Agri Négoce</h2><small class="note">version 4</small>
   <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
   <label>Mot de passe<input name="pw" type="password" autocomplete="current-password" required></label>
   <p class="note" id="loginErr" style="margin:0;color:#b23a1e"></p>
@@ -58,20 +70,13 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 </form></div>
 <header>
   <div class="top">
-    <div class="brand"><img src="logo-tete.png" alt="BP Agri Négoce" width="64" height="64"><h1>Achats de paille <span>· fournisseurs</span></h1></div>
+    <div class="brand"><img src="logo-tete.png" alt="BP Agri Négoce" width="64" height="64"><h1 id="hT">BP Agri Négoce <span>· accueil</span></h1></div>
     <div class="sync" id="sync">Chargement…</div>
     <button class="btn s" id="logout" hidden style="color:#fff;border-color:#ffffff88;margin-bottom:6px">Se déconnecter</button>
   </div>
-  <nav aria-label="Sections">
-    <a href="#tableau" data-v="tableau">Tableau de bord</a>
-    <a href="#carte" data-v="carte">Carte</a>
-    <a href="#fournisseurs" data-v="fournisseurs">Fournisseurs</a>
-    <a href="#achats" data-v="achats">Achats</a>
-    <a href="#parcelles" data-v="parcelles">Parcelles</a>
-    <a href="#messages" data-v="messages">Messages</a>
-  </nav>
+  <nav aria-label="Sections" id="nav"></nav>
 </header>
-<section class="kpis" aria-label="Chiffres clés">
+<section class="kpis" id="kpis" aria-label="Chiffres clés" hidden>
   <div class="kpi"><b id="kF">0</b><span>fournisseurs</span></div>
   <div class="kpi"><b id="kT">0 t</b><span>achetées cette saison</span></div>
   <div class="kpi"><b id="kE">0 €</b><span>engagés cette saison</span></div>
@@ -134,6 +139,57 @@ textarea{min-height:110px;resize:vertical}
 .casse h3{font-size:26px;color:light-dark(#a3401a,#f5a77a);margin-bottom:6px}
 .casse .rl{border-color:light-dark(#f2c3a3,#5e3320)}.casse strong{font-size:18px}
 </style>
+
+<section class="view" id="v-accueil" style="padding-top:16px">
+  <div class="bar"><h2>Bienvenue<span id="accNom"></span></h2></div>
+  <p class="note" id="accNote" style="margin:-6px 0 12px">Choisis une rubrique.</p>
+  <div class="rub" id="accRub"></div>
+</section>
+
+<section class="view" id="v-admin">
+  <div class="bar"><h2>Comptes et rubriques</h2></div>
+  <p class="note" style="margin:-6px 0 12px">Coche les rubriques de chaque personne : elle ne verra que celles-là en arrivant sur le site. Pour ajouter une personne, crée son compte dans Supabase (Authentication &gt; Users &gt; Add user), puis recharge cette page : elle apparaît ici sans rubrique.</p>
+  <div class="scroll"><table class="stack tbl adm" id="tAdm"></table></div>
+</section>
+
+<section class="view" id="v-c-tableau">
+  <div class="bar"><h2>Compost · tableau de bord</h2><select id="cYear" style="max-width:200px" aria-label="Saison"></select></div>
+  <div class="dk" id="cK"></div>
+  <div class="dg">
+    <div class="pn"><h3>Clients (tonnes vendues)</h3><div id="cTopV"></div></div>
+    <div class="pn"><h3>Fournisseurs (tonnes achetées)</h3><div id="cTopA"></div></div>
+    <div class="pn"><h3>Par produit</h3><div id="cProd"></div></div>
+    <div class="pn"><h3>À livrer (prévus)</h3><div id="cPrev"></div></div>
+  </div>
+</section>
+
+<section class="view" id="v-c-carte">
+  <div class="bar"><h2>Carte compost</h2><div class="chips" id="cRole"></div></div>
+  <div class="mapwrap">
+    <div id="cmap" role="region" aria-label="Carte compost"></div>
+    <div class="side" id="cList"></div>
+  </div>
+  <p class="note" id="cNote" hidden></p>
+</section>
+
+<section class="view" id="v-c-tiers">
+  <div class="bar"><h2>Fournisseurs et clients</h2>
+    <input id="cq" type="search" placeholder="Rechercher (nom, commune, produit…)" style="max-width:320px">
+    <button class="btn p" id="addCT">+ Contact</button>
+  </div>
+  <div class="scroll"><table class="stack tbl" id="tCT"></table></div>
+</section>
+
+<section class="view" id="v-c-mvts">
+  <div class="bar"><h2>Achats et ventes</h2>
+    <select id="cmYear" style="max-width:200px" aria-label="Saison"></select>
+    <select id="cmSens" style="max-width:200px" aria-label="Achats ou ventes"><option value="">Achats et ventes</option><option value="achat">Achats</option><option value="vente">Ventes</option></select>
+    <button class="btn" id="addCA">+ Achat</button>
+    <button class="btn p" id="addCV">+ Vente</button>
+  </div>
+  <div class="scroll"><table class="stack tbl" id="tCM"></table></div>
+</section>
+
 <section class="view" id="v-tableau">
   <div class="bar"><h2>Tableau de bord</h2><select id="dYear" style="max-width:200px" aria-label="Saison"></select></div>
   <div class="casse" id="dCaW" hidden><h3>Bottes à repasser</h3><div id="dCa"></div></div>
@@ -363,6 +419,50 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
     <button class="btn p" value="ok">Enregistrer</button>
   </div>
 </form></dialog>
+
+<dialog id="dCT"><form method="dialog" id="fCT">
+  <h3 id="dCTt">Contact compost</h3>
+  <label class="w">Nom / entreprise<input name="nom" required></label>
+  <label>Rôle<select name="role"><option value="fournisseur">Fournisseur</option><option value="client">Client</option><option value="les2">Fournisseur et client</option></select></label>
+  <label>Produits<input name="produit" placeholder="compost, fumier, fientes…" list="cProdList"></label>
+  <label>Téléphone<input name="tel" type="tel"></label>
+  <label>E-mail<input name="email" type="email"></label>
+  <label class="w">Adresse<input name="adresse"></label>
+  <label>Commune<input name="commune"></label>
+  <label>Code postal<input name="cp" inputmode="numeric"></label>
+  <label>Volume habituel (t/an)<input name="vol" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label>Prix habituel (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label class="w">Notes<textarea name="notes" style="min-height:60px"></textarea></label>
+  <div class="w note" id="cGeo"></div>
+  <div class="act">
+    <button type="button" class="btn del" id="delCT">Supprimer</button>
+    <button type="button" class="btn" id="placeCT">Placer sur la carte</button>
+    <button type="button" class="btn" id="histCT">Historique</button>
+    <button type="button" class="btn" id="cancelCT">Annuler</button>
+    <button class="btn p" value="ok">Enregistrer</button>
+  </div>
+</form></dialog>
+<datalist id="cProdList"></datalist>
+
+<dialog id="dCM"><form method="dialog" id="fCM">
+  <h3 id="dCMt">Achat / vente de compost</h3>
+  <label>Type<select name="sens"><option value="achat">Achat</option><option value="vente">Vente</option></select></label>
+  <label>Date<input name="date" type="date" required></label>
+  <label class="w"><span id="cmWho">Fournisseur / client</span><select name="tid" required></select></label>
+  <label>Produit<input name="produit" list="cProdList" placeholder="compost"></label>
+  <label>Tonnage (t)<input name="t" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label>Prix (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label>Transport (€)<input name="transp" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label>Statut<select name="statut"><option value="prevu">Prévu</option><option value="livre">Livré</option><option value="facture">Facturé</option><option value="paye">Payé</option></select></label>
+  <label>Total<input name="total" readonly tabindex="-1"></label>
+  <label class="w">Notes<input name="notes"></label>
+  <div class="act">
+    <button type="button" class="btn del" id="delCM">Supprimer</button>
+    <button type="button" class="btn" id="histCM">Historique</button>
+    <button type="button" class="btn" id="cancelCM">Annuler</button>
+    <button class="btn p" value="ok">Enregistrer</button>
+  </div>
+</form></dialog>
 <div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastU" hidden>Annuler</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -412,12 +512,7 @@ let tt;
 function toast(t,undo){$('#toastT').textContent=t;const u=$('#toastU');u.hidden=!undo;u.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?7000:3500)}
 
 /* ---------- vues ---------- */
-const VIEWS=['tableau','carte','fournisseurs','achats','parcelles','messages'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'tableau';
-  for(const x of VIEWS){$('#v-'+x).classList.toggle('on',x===v);document.querySelector('nav a[data-v='+x+']').toggleAttribute('aria-current',x===v);if(x===v)document.querySelector('nav a[data-v='+x+']').setAttribute('aria-current','page')}
-  if(v==='carte'&&map)setTimeout(()=>map.invalidateSize(),50);
-  if(v==='parcelles'){initPMap();setTimeout(()=>{if(pmap){pmap.invalidateSize();if(!pFit)fitP()}},60)}}
-addEventListener('hashchange',route);
+/* (vues et rubriques : voir plus bas) */
 
 /* ---------- types ---------- */
 const typesOf=f=>String(f.types||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
@@ -716,7 +811,7 @@ function initPMap(){if(pmap||!window.L)return;
   drawP()}
 function fitP(){if(pmap&&player&&player.getLayers().length){pmap.fitBounds(player.getBounds().pad(.2),{maxZoom:13});pFit=true}}
 /* surface, tonnage et t/ha des fournisseurs = somme de leurs parcelles de la saison la plus récente */
-let syT=null;const syncAll=()=>{clearTimeout(syT);syT=setTimeout(()=>{if(!db||!F.length||!pLoaded)return;
+let syT=null;const syncAll=()=>{clearTimeout(syT);syT=setTimeout(()=>{if(!db||!F.length||!pLoaded||!can('paille'))return;
   for(const fid of new Set(P.map(p=>p.fid))){const f=F.find(x=>x.id===fid);if(!f)continue;const L=P.filter(p=>p.fid===fid);
     const y=L.map(p=>String(p.saison||'')).sort().pop(),Ly=L.filter(p=>String(p.saison||'')===y);
     const ha=+Ly.reduce((s,p)=>s+num(p.ha),0).toFixed(2),t=+Ly.reduce((s,p)=>s+num(p.t),0).toFixed(1);
@@ -798,7 +893,11 @@ const HD={
   fournisseurs:{q:'le fournisseur',L:{nom:'Nom',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',statut:'Statut',types:'Types de paille',dispo:'Dispo estimée (t)',prix:'Prix demandé (€/t)',ha:'Surface (ha)',tonnes:'Tonnage (t)',tha:'Tonnage moyen (t/ha)',contact:'Dernier contact',notes:'Notes'},
     v:{statut:v=>(STATUTS[v]||{}).l||v,contact:v=>fmtD(v)},geo:['lat','lon']},
   achats:{q:'l\'achat',L:{fid:'Fournisseur',date:'Date',type:'Type de paille',ha:'Surface (ha)',t:'Tonnage (t)',prix:'Prix (€/t)',statut:'Statut',acv:'Acompte',notes:'Notes'},
-    v:{fid:fNom,date:v=>fmtD(v),statut:v=>ST[v]||v,acv:v=>v===true||v==='true'?'oui':'non'},geo:[]}};
+    v:{fid:fNom,date:v=>fmtD(v),statut:v=>ST[v]||v,acv:v=>v===true||v==='true'?'oui':'non'},geo:[]},
+  compost_tiers:{q:'le contact',L:{nom:'Nom',role:'Rôle',produit:'Produits',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',vol:'Volume (t/an)',prix:'Prix (€/t)',notes:'Notes'},
+    v:{role:v=>(CROLE[v]||{}).l||v},geo:['lat','lon']},
+  compost_mvts:{q:'l\'opération',L:{sens:'Type',date:'Date',tid:'Fournisseur / client',produit:'Produit',t:'Tonnage (t)',prix:'Prix (€/t)',transp:'Transport (€)',statut:'Statut',notes:'Notes'},
+    v:{sens:v=>v==='vente'?'vente':'achat',date:v=>fmtD(v),tid:v=>cNom(v),statut:v=>CST[v]||v},geo:[]}};
 function hDiff(t,a,b){const D=HD[t];a=a||{};b=b||{};const out=[];
   const val=(k,v)=>v==null||v===''?'—':D.v[k]?String(D.v[k](v)):String(v);
   for(const k of Object.keys(D.L)){const x=a[k]??'',y=b[k]??'';if(String(x)!==String(y))out.push(`<li><strong>${esc(D.L[k])}</strong> : ${esc(val(k,x))} → ${esc(val(k,y))}</li>`)}
@@ -892,6 +991,177 @@ function kpis(){const y=camp(today());const L=A.filter(a=>camp(a.date)===y);
   $('#typesList').innerHTML=allTypes().map(t=>`<option value="${esc(t)}">`).join('')}
 function render(){kpis();drawMap();drawF();drawA();drawM();drawD();drawP()}
 
+/* ---------- rubriques et droits ---------- */
+const RUB={
+  saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes.',h:'Saison <span>· parcelles</span>',v:['parcelles']},
+  paille:{t:'Achat de paille',s:'Fournisseurs, achats, carte, messages groupés.',h:'Achats de paille <span>· fournisseurs</span>',v:['tableau','carte','fournisseurs','achats','messages']},
+  compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']}};
+const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes',admin:'Comptes'};
+let ME={admin:false,rubriques:Object.keys(RUB),nom:'',email:'',ok:false};
+const can=r=>ME.admin||ME.rubriques.includes(r);
+const myRub=()=>Object.keys(RUB).filter(can);
+const rubOf=v=>v==='admin'?'admin':Object.keys(RUB).find(r=>RUB[r].v.includes(v))||'accueil';
+const VIEWS=['accueil','admin',...Object.values(RUB).flatMap(r=>r.v)];
+function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='accueil';
+  const r=rubOf(v);if(r==='admin'?!ME.admin:r!=='accueil'&&!can(r)){v='accueil'}
+  const rr=rubOf(v),R=RUB[rr];
+  for(const x of VIEWS){const el=$('#v-'+x);if(el)el.classList.toggle('on',x===v)}
+  $('#kpis').hidden=rr!=='paille';
+  $('#hT').innerHTML=R?R.h:rr==='admin'?'Administration <span>· comptes</span>':'BP Agri Négoce <span>· accueil</span>';
+  const many=myRub().length>1||ME.admin;
+  const tabs=R?R.v:rr==='admin'?['admin']:[];
+  $('#nav').innerHTML=(rr!=='accueil'&&many?'<a href="#accueil" class="back">← Rubriques</a>':'')+tabs.map(x=>`<a href="#${x}" data-v="${x}"${x===v?' aria-current="page"':''}>${esc(VN[x])}</a>`).join('');
+  document.title=(R?R.t:'BP Agri Négoce')+' · BP Agri Négoce';
+  if(v==='accueil')drawAcc();
+  if(v==='admin')drawAdm();
+  if(v==='carte'&&map)setTimeout(()=>map.invalidateSize(),50);
+  if(v==='parcelles'){initPMap();setTimeout(()=>{if(pmap){pmap.invalidateSize();if(!pFit)fitP()}},60)}
+  if(v==='c-carte'){initCMap();setTimeout(()=>{if(cmap){cmap.invalidateSize();drawCMap()}},60)}}
+addEventListener('hashchange',route);
+function drawAcc(){const L=myRub();
+  $('#accNom').textContent=ME.nom?' '+ME.nom:'';
+  $('#accNote').textContent=!ME.ok&&!local?'Chargement de tes accès…':L.length?'Choisis une rubrique.':'Aucune rubrique ne t\'est encore affectée : demande à l\'administrateur de t\'en donner une.';
+  $('#accRub').innerHTML=(ME.ok||local?L:[]).map(r=>`<a class="${r}" href="#${RUB[r].v[0]}"><b>${esc(RUB[r].t)}</b><span>${esc(RUB[r].s)}</span></a>`).join('')+(ME.admin?'<a class="admin" href="#admin"><b>Comptes</b><span>Donner ou retirer des rubriques à chaque personne.</span></a>':'')}
+
+/* ---------- administration des comptes ---------- */
+let ADM=[];
+async function drawAdm(){const el=$('#tAdm');if(!sb||!ME.admin){el.innerHTML='';return}
+  if(!ADM.length)el.innerHTML='<tbody><tr><td>Chargement…</td></tr></tbody>';
+  const{data,error}=await sb.from('profils').select('user_id,email,nom,admin,rubriques').order('email');
+  if(error){el.innerHTML='<tbody><tr><td>Erreur : '+esc(error.message)+'</td></tr></tbody>';return}
+  ADM=data;
+  el.innerHTML='<thead><tr><th>Compte</th><th>Nom affiché</th><th>Rubriques</th><th>Admin</th></tr></thead><tbody>'+ADM.map(p=>`<tr data-u="${esc(p.user_id)}"><td><strong>${esc(p.email||'')}</strong></td><td><input class="anom" value="${esc(p.nom||'')}" placeholder="Prénom" style="max-width:180px"></td><td>${Object.keys(RUB).map(r=>`<label><input type="checkbox" data-r="${r}" ${(p.rubriques||[]).includes(r)?'checked':''}>${esc(RUB[r].t)}</label>`).join('')}</td><td><label><input type="checkbox" class="aadm" ${p.admin?'checked':''} ${p.user_id===ME.id?'disabled title="Tu ne peux pas te retirer toi-même"':''}>Admin</label></td></tr>`).join('')+'</tbody>';
+  el.querySelectorAll('tr[data-u]').forEach(tr=>{const u=tr.dataset.u,p=ADM.find(x=>x.user_id===u);
+    const save=async ch=>{const{error}=await sb.from('profils').update(ch).eq('user_id',u);if(error){toast('Erreur : '+error.message);drawAdm();return}Object.assign(p,ch);toast('Enregistré pour '+(p.nom||p.email))};
+    tr.querySelectorAll('input[data-r]').forEach(c=>c.onchange=()=>save({rubriques:[...tr.querySelectorAll('input[data-r]:checked')].map(x=>x.dataset.r)}));
+    tr.querySelector('.aadm').onchange=e=>save({admin:e.target.checked});
+    tr.querySelector('.anom').onchange=e=>save({nom:e.target.value.trim()})})}
+
+/* ---------- compost ---------- */
+let CT=[],CM=[],cEdit=null,cmEdit=null,cY=null,cmY=null,cRoles=new Set(),cq='',cPlace=null,cmap=null,clayer=null,cFit=false;
+const CROLE={fournisseur:{l:'Fournisseur',c:'#78843c'},client:{l:'Client',c:'#2f6690'},les2:{l:'Fournisseur et client',c:'#8e5bb5'}};
+const CST={prevu:'Prévu',livre:'Livré',facture:'Facturé',paye:'Payé'};
+const roleOf=t=>CROLE[t.role]?t.role:'fournisseur';
+const cNom=id=>(CT.find(t=>t.id===id)||{}).nom||'(supprimé)';
+const cTot=m=>num(m.t)*num(m.prix);
+const LKC='paille-compost-v1';
+function cLoadLocal(){try{const o=JSON.parse(localStorage.getItem(LKC)||'{}');CT=o.CT||[];CM=o.CM||[]}catch(e){}}
+async function cput(col,o){if(db){try{await db.doc(col+'/'+o.id).set(o)}catch(e){toast("Erreur d'enregistrement : "+(e.message||e))}}
+  else{const L=col==='compost_tiers'?CT:CM;const i=L.findIndex(x=>x.id===o.id);i<0?L.push(o):L[i]=o;try{localStorage.setItem(LKC,JSON.stringify({CT,CM}))}catch(e){}cRender()}}
+async function cdel(col,id){if(db){try{await db.doc(col+'/'+id).delete()}catch(e){toast('Erreur : '+(e.message||e))}}
+  else{if(col==='compost_tiers')CT=CT.filter(x=>x.id!==id);else CM=CM.filter(x=>x.id!==id);try{localStorage.setItem(LKC,JSON.stringify({CT,CM}))}catch(e){}cRender()}}
+function cYears(){const s=new Set([camp(today())]);CM.forEach(m=>m.date&&s.add(camp(m.date)));return [...s].sort().reverse()}
+const cProds=()=>{const s=new Set();CT.forEach(t=>String(t.produit||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).forEach(x=>s.add(x)));CM.forEach(m=>m.produit&&s.add(m.produit.trim().toLowerCase()));return [...s].sort()};
+function cRender(){drawCD();drawCT();drawCM();if(cmap)drawCMap();$('#cProdList').innerHTML=cProds().map(p=>`<option value="${esc(p)}">`).join('')}
+
+function drawCD(){const Y=cYears();if(!cY||!Y.includes(cY))cY=camp(today());
+  $('#cYear').innerHTML=Y.map(y=>`<option value="${y}" ${y===cY?'selected':''}>Saison ${y}</option>`).join('');
+  const L=CM.filter(m=>camp(m.date)===cY),Ac=L.filter(m=>m.sens==='achat'),Ve=L.filter(m=>m.sens==='vente');
+  const s=(l,f)=>l.reduce((a,m)=>a+f(m),0);
+  const tA=s(Ac,m=>num(m.t)),tV=s(Ve,m=>num(m.t)),cA=s(Ac,m=>cTot(m)+num(m.transp)),cV=s(Ve,m=>cTot(m)),trV=s(Ve,m=>num(m.transp));
+  $('#cK').innerHTML=`<div><b>${fr(tA,1)} t</b><span>achetées</span><small>${eur(cA)} avec transport</small></div><div><b>${fr(tV,1)} t</b><span>vendues</span><small>${eur(cV)} de ventes</small></div><div><b>${eur(cV-cA-trV)}</b><span>marge (ventes − achats − transports)</span></div><div><b>${fr(tA-tV,1)} t</b><span>stock estimé (achats − ventes)</span></div><div><b>${CT.length}</b><span>contacts</span><small>${CT.filter(t=>roleOf(t)!=='fournisseur').length} clients · ${CT.filter(t=>roleOf(t)!=='client').length} fournisseurs</small></div>`;
+  const top=(l)=>Object.entries(l.reduce((o,m)=>{o[m.tid]=(o[m.tid]||0)+num(m.t);return o},{})).map(([k,v])=>[cNom(k),v]).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  bars($('#cTopV'),top(Ve),'t');bars($('#cTopA'),top(Ac),'t');
+  const pr=Object.entries(L.reduce((o,m)=>{const k=(m.produit||'non précisé').toLowerCase();o[k]=o[k]||[0,0];o[k][m.sens==='vente'?1:0]+=num(m.t);return o},{}));
+  $('#cProd').innerHTML=pr.length?pr.sort((a,b)=>b[1][0]+b[1][1]-a[1][0]-a[1][1]).map(([k,[a,v]])=>`<div class="rl"><span>${esc(k)}</span><span>${fr(a,1)} t achetées · ${fr(v,1)} t vendues</span></div>`).join(''):'<p class="note">Rien pour cette saison.</p>';
+  const pv=CM.filter(m=>(m.statut||'prevu')==='prevu').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  $('#cPrev').innerHTML=pv.length?pv.map(m=>`<div class="rl"><span><strong>${esc(cNom(m.tid))}</strong><br><small class="note">${m.sens==='vente'?'Vente':'Achat'} · ${esc(fmtD(m.date))}${m.produit?' · '+esc(m.produit):''}</small></span><span>${fr(num(m.t),1)} t</span></div>`).join(''):'<p class="note">Rien de prévu.</p>'}
+
+function drawCT(){const q=cq.trim().toLowerCase();
+  const L=CT.filter(t=>!q||[t.nom,t.commune,t.cp,t.produit,t.notes,t.tel].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
+  $('#tCT').innerHTML='<thead><tr><th>Nom</th><th>Rôle</th><th>Commune</th><th>Téléphone</th><th>Produits</th><th class="n">Volume</th><th class="ed"><span class="sr">Actions</span></th></tr></thead><tbody>'+
+   (L.length?L.map(t=>`<tr data-id="${esc(t.id)}" style="cursor:pointer"><td><strong>${esc(t.nom)}</strong></td><td><span class="dot" style="background:${CROLE[roleOf(t)].c}"></span>${esc(CROLE[roleOf(t)].l)}</td><td>${esc([t.commune,t.cp].filter(Boolean).join(' '))}</td><td>${telLinks(t.tel)}</td><td>${esc(t.produit||'')}</td><td class="n">${t.vol?fr(num(t.vol),0)+' t/an':''}</td><td class="ed">${routeOf(t)?`<a class="edb" href="${esc(routeOf(t))}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(t.nom)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg></a>`:''}</td></tr>`).join('')
+   :`<tr><td colspan="7"><div class="empty">${CT.length?'Aucun résultat.':'Aucun contact compost pour l\'instant. Clique sur « + Contact ».'}</div></td></tr>`)+'</tbody>';
+  $('#tCT').querySelectorAll('tr[data-id]').forEach(r=>r.onclick=e=>{if(e.target.closest('a,button'))return;openCT(r.dataset.id)})}
+
+function drawCM(){const Y=cYears();if(!cmY)cmY=camp(today());
+  $('#cmYear').innerHTML='<option value="tout">Toutes les saisons</option>'+Y.map(y=>`<option value="${y}" ${y===cmY?'selected':''}>Saison ${y}</option>`).join('');if(cmY==='tout')$('#cmYear').value='tout';
+  const sens=$('#cmSens').value;
+  const L=CM.filter(m=>(cmY==='tout'||camp(m.date)===cmY)&&(!sens||m.sens===sens)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const s=(l,f)=>l.reduce((a,m)=>a+f(m),0);
+  $('#tCM').innerHTML='<thead><tr><th>Date</th><th>Type</th><th>Fournisseur / client</th><th>Produit</th><th class="n">Tonnage</th><th class="n">Prix</th><th class="n">Total</th><th>Statut</th></tr></thead><tbody>'+
+   (L.length?L.map(m=>`<tr data-id="${esc(m.id)}" style="cursor:pointer"><td>${esc(fmtD(m.date))}</td><td>${m.sens==='vente'?'Vente':'Achat'}</td><td><strong>${esc(cNom(m.tid))}</strong>${m.notes?'<br><small class="note">'+esc(m.notes)+'</small>':''}</td><td>${esc(m.produit||'')}</td><td class="n">${m.t?fr(num(m.t),1)+' t':''}</td><td class="n">${m.prix?fr(num(m.prix),2)+' €/t':''}</td><td class="n">${cTot(m)?eur(cTot(m)):''}${num(m.transp)?'<br><small class="note">+ '+eur(num(m.transp))+' transport</small>':''}</td><td><span class="st ${m.statut==='prevu'||!m.statut?'a':'s'}">${esc(CST[m.statut]||'Prévu')}</span></td></tr>`).join('')
+     +`<tr><td></td><td colspan="3"><strong>Total</strong></td><td class="n"><strong>${fr(s(L,m=>num(m.t)),1)} t</strong></td><td></td><td class="n"><strong>${eur(s(L,cTot))}</strong></td><td></td></tr>`
+   :`<tr><td colspan="8"><div class="empty">Aucun achat ni vente${cmY!=='tout'?' pour la saison '+esc(cmY):''}.</div></td></tr>`)+'</tbody>';
+  $('#tCM').querySelectorAll('tr[data-id]').forEach(r=>r.onclick=()=>openCM(r.dataset.id))}
+$('#cYear').onchange=e=>{cY=e.target.value;drawCD()};
+$('#cmYear').onchange=e=>{cmY=e.target.value;drawCM()};$('#cmSens').onchange=drawCM;
+$('#cq').oninput=e=>{cq=e.target.value;drawCT()};
+
+function openCT(id){const t=CT.find(x=>x.id===id)||{role:'fournisseur'};cEdit=id;const fm=$('#fCT');fm.reset();
+  for(const k of ['nom','role','produit','tel','email','adresse','commune','cp','vol','prix','notes'])if(t[k]!=null)fm[k].value=t[k];
+  $('#dCTt').textContent=id?'Modifier le contact':'Nouveau contact compost';
+  $('#delCT').hidden=!id;$('#placeCT').hidden=!id;$('#histCT').hidden=!id||!sb;
+  $('#cGeo').textContent=id?(isFinite(t.lat)&&t.lat!==null?'Placé sur la carte. Change la commune pour le replacer, ou clique « Placer sur la carte ».':'Pas encore placé sur la carte.'):'La position sur la carte sera trouvée automatiquement à partir de l\'adresse et de la commune.';
+  $('#dCT').showModal()}
+$('#addCT').onclick=()=>openCT(null);$('#cancelCT').onclick=()=>$('#dCT').close();
+$('#fCT').onsubmit=async e=>{e.preventDefault();const fm=e.target;const old=CT.find(x=>x.id===cEdit);const o={...(old||{}),id:cEdit||uid()};
+  for(const k of ['nom','role','produit','tel','email','adresse','commune','cp','vol','prix','notes'])o[k]=String(fm[k].value).trim();if(!o.nom)return;
+  const moved=!old||old.commune!==o.commune||old.cp!==o.cp||old.adresse!==o.adresse;if(moved){o.lat=null;o.lon=null}
+  $('#dCT').close();await cput('compost_tiers',o);toast(old?'Contact enregistré':'Contact ajouté');
+  if(moved&&o.commune)cGeocode(o)};
+$('#delCT').onclick=()=>{const t=CT.find(x=>x.id===cEdit);if(!t)return;
+  const n=CM.filter(m=>m.tid===t.id).length;if(n&&!confirm(t.nom+' a '+n+' achat(s)/vente(s). Supprimer quand même le contact ?'))return;
+  $('#dCT').close();cdel('compost_tiers',t.id);toast(t.nom+' supprimé',()=>cput('compost_tiers',t))};
+$('#placeCT').onclick=()=>{const t=CT.find(x=>x.id===cEdit);if(!t)return;$('#dCT').close();cPlace=t.id;document.body.classList.add('placingC');location.hash='c-carte';const n=$('#cNote');n.hidden=false;n.textContent='Clique sur la carte à l\'emplacement de '+t.nom+'.'};
+$('#histCT').onclick=()=>{const t=CT.find(x=>x.id===cEdit);if(t)openH('compost_tiers',t.id,t.nom)};
+async function cGeocode(t){try{const q=[t.adresse||'',t.commune,t.cp].filter(Boolean).join(' ');
+    let j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent(q)).then(r=>r.json());
+    if(!j.features||!j.features.length)j=await fetch('https://api-adresse.data.gouv.fr/search/?type=municipality&limit=1&q='+encodeURIComponent(t.commune+' '+(t.cp||''))).then(r=>r.json());
+    const c=j.features&&j.features[0]&&j.features[0].geometry.coordinates;
+    if(c){const cur=CT.find(x=>x.id===t.id)||t;await cput('compost_tiers',{...cur,lat:+c[1].toFixed(5),lon:+c[0].toFixed(5)});toast(t.nom+' placé sur la carte')}
+    else toast('Adresse introuvable : ouvre la fiche et clique « Placer sur la carte »')}catch(e){toast('Position non trouvée automatiquement : utilise « Placer sur la carte »')}}
+
+function openCM(id,sens){const m=CM.find(x=>x.id===id)||{sens:sens||'achat',date:today(),statut:'prevu'};cmEdit=id;const fm=$('#fCM');fm.reset();
+  const fill=()=>{const s=fm.sens.value;const L=CT.filter(t=>s==='vente'?roleOf(t)!=='fournisseur':roleOf(t)!=='client').sort((a,b)=>a.nom.localeCompare(b.nom));
+    if(m.tid&&!L.some(t=>t.id===m.tid)){const t=CT.find(x=>x.id===m.tid);if(t)L.unshift(t)}
+    const cur=fm.tid.value||m.tid;fm.tid.innerHTML='<option value="">Choisir…</option>'+L.map(t=>`<option value="${esc(t.id)}">${esc(t.nom)}</option>`).join('');if(cur)fm.tid.value=cur;
+    $('#cmWho').textContent=s==='vente'?'Client':'Fournisseur'};
+  fm.sens.value=m.sens||'achat';fill();fm.sens.onchange=fill;
+  for(const k of ['date','tid','produit','t','prix','transp','statut','notes'])if(m[k]!=null&&m[k]!=='')fm[k].value=m[k];
+  const tot=()=>{const v=num(fm.t.value)*num(fm.prix.value);fm.total.value=v?eur(v):''};fm.t.oninput=fm.prix.oninput=tot;tot();
+  fm.tid.onchange=()=>{const t=CT.find(x=>x.id===fm.tid.value);if(t){if(!fm.prix.value&&t.prix)fm.prix.value=t.prix;if(!fm.produit.value&&t.produit)fm.produit.value=String(t.produit).split(',')[0].trim();tot()}};
+  const ttl=()=>{const v=fm.sens.value==='vente';$('#dCMt').textContent=id?(v?'Modifier la vente':'Modifier l\'achat'):(v?'Nouvelle vente':'Nouvel achat')};ttl();fm.sens.addEventListener('change',ttl);
+  $('#delCM').hidden=!id;$('#histCM').hidden=!id||!sb;$('#dCM').showModal()}
+$('#addCA').onclick=()=>{if(!CT.length){toast('Ajoute d\'abord un contact');return}openCM(null,'achat')};
+$('#addCV').onclick=()=>{if(!CT.length){toast('Ajoute d\'abord un contact');return}openCM(null,'vente')};
+$('#cancelCM').onclick=()=>$('#dCM').close();
+$('#fCM').onsubmit=async e=>{e.preventDefault();const fm=e.target;const old=CM.find(x=>x.id===cmEdit);const o={...(old||{}),id:cmEdit||uid()};
+  for(const k of ['sens','date','tid','produit','t','prix','transp','statut','notes'])o[k]=String(fm[k].value).trim();
+  $('#dCM').close();cmY=camp(o.date);await cput('compost_mvts',o);toast(old?'Enregistré':(o.sens==='vente'?'Vente ajoutée':'Achat ajouté'))};
+$('#delCM').onclick=()=>{const m=CM.find(x=>x.id===cmEdit);if(!m)return;$('#dCM').close();cdel('compost_mvts',m.id);toast('Supprimé',()=>cput('compost_mvts',m))};
+$('#histCM').onclick=()=>{const m=CM.find(x=>x.id===cmEdit);if(m)openH('compost_mvts',m.id,[m.sens==='vente'?'Vente':'Achat',cNom(m.tid),fmtD(m.date)].join(' · '))};
+
+const PLAN='https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
+function initCMap(){if(cmap||!window.L)return;
+  cmap=L.map('cmap',{zoomSnap:.5,maxZoom:18}).setView(HOME,8);cmap.attributionControl.setPrefix(false);
+  const plan=L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}),sat=SatL();let on=false;try{on=localStorage.getItem('compost-fond')==='sat'}catch(e){}
+  const B=L.control({position:'topright'});B.onAdd=()=>{const b=L.DomUtil.create('button','btn s');b.style.background='var(--card)';
+    const set=()=>{b.textContent=on?'Fond : plan':'Fond : satellite IGN';if(on){plan.remove();sat.addTo(cmap)}else{sat.remove();plan.addTo(cmap)}};
+    L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);on=!on;try{localStorage.setItem('compost-fond',on?'sat':'plan')}catch(x){}set()});L.DomEvent.disableClickPropagation(b);set();return b};B.addTo(cmap);
+  clayer=L.featureGroup().addTo(cmap);gpsCtl(cmap);
+  cmap.on('click',e=>{if(!cPlace)return;const t=CT.find(x=>x.id===cPlace);cPlace=null;document.body.classList.remove('placingC');$('#cNote').hidden=true;
+    if(t){cput('compost_tiers',{...t,lat:+e.latlng.lat.toFixed(5),lon:+e.latlng.lng.toFixed(5)});toast('Position enregistrée pour '+t.nom)}})}
+function drawCMap(){
+  const n={};CT.forEach(t=>{const r=roleOf(t);n[r]=(n[r]||0)+1});
+  $('#cRole').innerHTML=Object.entries(CROLE).filter(([k])=>n[k]).map(([k,v])=>`<button class="chip" aria-pressed="${cRoles.has(k)}" data-r="${k}"><span class="dot" style="background:${v.c}"></span>${esc(v.l)} · ${n[k]}</button>`).join('');
+  $('#cRole').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const k=b.dataset.r;cRoles.has(k)?cRoles.delete(k):cRoles.add(k);drawCMap()});
+  const L2=CT.filter(t=>!cRoles.size||cRoles.has(roleOf(t))).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
+  if(clayer){clayer.clearLayers();
+    L2.filter(t=>isFinite(t.lat)&&t.lat!==null).forEach(t=>{const m=L.marker([t.lat,t.lon],{icon:pinIcon(CROLE[roleOf(t)].c),title:t.nom,riseOnHover:true});
+      const p=document.createElement('div');p.innerHTML='<strong></strong><br><span class="a"></span><br><span class="b"></span><div class="pact"><a class="pb call">Appeler</a><a class="pb go" target="_blank" rel="noopener">Itinéraire</a><a class="pb ed" href="#c-carte">Fiche</a></div>';
+      p.querySelector('strong').textContent=t.nom;p.querySelector('.a').textContent=[CROLE[roleOf(t)].l,t.produit,t.vol?t.vol+' t/an':''].filter(Boolean).join(' · ');
+      p.querySelector('.b').textContent=[t.commune,t.cp].filter(Boolean).join(' ')+(t.tel?' · '+t.tel:'');
+      const tel=telFmt(String(t.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0]),c=p.querySelector('.call');if(tel.replace(/\D/g,'').length>=9)c.href='tel:'+tel;else c.remove();
+      p.querySelector('.go').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+t.lat+','+t.lon;
+      p.querySelector('.ed').onclick=e=>{e.preventDefault();openCT(t.id)};
+      m.bindPopup(p);m.bindTooltip(t.nom);m._cid=t.id;m.addTo(clayer)});
+    if(!cFit&&clayer.getLayers().length&&$('#v-c-carte').classList.contains('on')){cmap.fitBounds(clayer.getBounds().pad(.3),{maxZoom:11});cFit=true}}
+  const el=$('#cList');
+  el.innerHTML=L2.length?L2.map(t=>`<button class="pin" data-id="${esc(t.id)}"><strong><span class="dot" style="background:${CROLE[roleOf(t)].c}"></span>${esc(t.nom)}</strong><small>${esc([t.commune,t.produit].filter(Boolean).join(' · '))}${isFinite(t.lat)&&t.lat!==null?'':' · pas encore placé'}</small></button>`).join(''):'<div class="empty">Aucun contact compost.<br>Ajoute-les dans « Fournisseurs et clients ».</div>';
+  el.querySelectorAll('.pin').forEach(b=>b.onclick=()=>{const t=CT.find(x=>x.id===b.dataset.id);
+    if(t&&isFinite(t.lat)&&t.lat!==null&&clayer){cmap.setView([t.lat,t.lon],12);const m=clayer.getLayers().find(l=>l._cid===t.id);m&&m.openPopup()}else openCT(b.dataset.id)})}
+
 /* ---------- démarrage : base Supabase ---------- */
 route();initMap();render();
 const CFG=window.PAILLE_CONFIG||{};
@@ -906,11 +1176,24 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
       .subscribe(st=>{if(st==='SUBSCRIBED')load()});
     load();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
-function start(){db=mkDb();$('#logout').hidden=false;setSync('Connexion…');let got=0;const done=()=>{if(++got>=2)setSync('Enregistré en ligne')};
-  db.collection('fournisseurs').onSnapshot(s=>{const first=!F.length;F=s.docs.map(x=>({...x.data(),id:x.id}));render();done();if(first)syncAll()},e=>setSync('Erreur de connexion : '+(e.message||e)));
-  db.collection('achats').onSnapshot(s=>{A=s.docs.map(x=>({...x.data(),id:x.id}));render();done()},e=>{});
-  db.collection('parcelles').onSnapshot(s=>{P=s.docs.map(x=>({...x.data(),id:x.id}));if(!pLoaded){pLoaded=true;pY=null;pFit=false}drawP();drawD();syncAll();if(!pFit&&location.hash==='#parcelles')fitP()},e=>{})}
-if(!sb){local=true;loadLocal();render();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
+async function loadMe(){try{const{data:{user}}=await sb.auth.getUser();ME.id=user.id;ME.email=user.email||'';
+    const{data,error}=await sb.from('profils').select('admin,rubriques,nom').eq('user_id',user.id).maybeSingle();
+    if(error){ME.rubriques=['saison','paille'];ME.admin=false;console.warn('profils',error.message)}
+    else if(data){ME.admin=!!data.admin;ME.rubriques=data.rubriques||[];ME.nom=data.nom||''}else ME.rubriques=[]}
+  catch(e){ME.rubriques=['saison','paille']}
+  ME.ok=true}
+async function start(){db=mkDb();$('#logout').hidden=false;setSync('Connexion…');
+  const first=!location.hash||location.hash==='#accueil';
+  await loadMe();
+  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}
+  const got=new Set();const done=t=>{got.add(t);if(got.size>=want.size)setSync('Enregistré en ligne')};if(!want.size)setSync('');
+  if(want.has('fournisseurs'))db.collection('fournisseurs').onSnapshot(s=>{const fst=!F.length;F=s.docs.map(x=>({...x.data(),id:x.id}));render();done('fournisseurs');if(fst)syncAll()},e=>setSync('Erreur de connexion : '+(e.message||e)));
+  if(want.has('achats'))db.collection('achats').onSnapshot(s=>{A=s.docs.map(x=>({...x.data(),id:x.id}));render();done('achats')},e=>{});
+  if(want.has('parcelles'))db.collection('parcelles').onSnapshot(s=>{P=s.docs.map(x=>({...x.data(),id:x.id}));if(!pLoaded){pLoaded=true;pY=null;pFit=false}drawP();drawD();syncAll();done('parcelles');if(!pFit&&location.hash==='#parcelles')fitP()},e=>{});
+  if(want.has('compost_tiers'))db.collection('compost_tiers').onSnapshot(s=>{CT=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_tiers')},e=>setSync('Compost : lance rubriques.sql dans Supabase'));
+  if(want.has('compost_mvts'))db.collection('compost_mvts').onSnapshot(s=>{CM=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_mvts')},e=>{});
+  const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=RUB[L[0]].v[0];else route()}
+if(!sb){local=true;loadLocal();cLoadLocal();render();cRender();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
 else{
   sb.auth.getSession().then(({data})=>{if(data.session)start();else $('#login').hidden=false});
   $('#fLogin').onsubmit=async e=>{e.preventDefault();const f=e.target;$('#loginErr').textContent='Connexion en cours…';

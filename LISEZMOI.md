@@ -15,6 +15,7 @@ Compte environ 20 minutes pour tout mettre en place, la première fois seulement
 | `config.js` | les 2 codes de ta base Supabase (à remplir, étape 2) |
 | (pas dans le dépôt) `supabase.sql` | fichier gardé hors de GitHub : il contient tes contacts fournisseurs, il ne doit pas être public |
 | `historique.sql` | active l'historique des parcelles, fournisseurs et achats (qui a changé quoi) : à coller une fois dans Supabase > SQL Editor |
+| `rubriques.sql` | rubriques Saison / Achat de paille / Compost, droits par compte et tables du compost : à coller une fois dans Supabase > SQL Editor, après avoir mis ton e-mail ligne 6 |
 | `communes.json`, `departements.json` | noms des villes et contours des départements |
 | `manifest.json`, `icon.png` | icône pour l'écran d'accueil du téléphone |
 | `.github/workflows/reveil-supabase.yml` | empêche la base gratuite de se mettre en pause |

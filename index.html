@@ -327,11 +327,18 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <div class="act">
     <button type="button" class="btn del" id="delP">Supprimer</button>
     <button type="button" class="btn" id="moveP">Déplacer le point</button>
+    <button type="button" class="btn" id="histP">Historique</button>
     <button type="button" class="btn" id="cancelP">Annuler</button>
     <button class="btn p" value="ok">Enregistrer</button>
   </div>
 </form></dialog>
 
+<dialog id="dH" style="width:min(520px,94vw)"><form method="dialog" id="fH">
+  <h3 style="font-size:24px">Historique</h3>
+  <p class="w note" id="dHs" style="margin:-4px 0 0"></p>
+  <div class="w" id="hList" style="max-height:60vh;overflow:auto"></div>
+  <div class="act"><button class="btn p" value="ok">Fermer</button></div>
+</form></dialog>
 <dialog id="dA"><form method="dialog" id="fA">
   <h3 id="dAt">Achat</h3>
   <label class="w">Fournisseur<select name="fid" required></select></label>
@@ -774,10 +781,28 @@ function openP(id,ll,rp,poly){
   const nb=()=>{const i=PSK.indexOf(fm.statut.value);Object.entries(NB).forEach(([s,[k]])=>{const j=PSK.indexOf(s),r=i>=j&&o0<j;fm[k].required=r;fm[k].min=r?1:0;fm[k].placeholder=r?'obligatoire':'';
     if(r&&!fm[k].value){const prev=k==='bBarg'?fm.bottes.value:k==='bRam'?(fm.bBarg.value||fm.bottes.value):'';if(prev)fm[k].value=prev}})};fm.statut.onchange=nb;nb();
   if(rp)fm.ha.value=rp.s;
-  $('#dPt').textContent=id?'Modifier la parcelle':'Nouvelle parcelle';$('#delP').hidden=!id;$('#moveP').hidden=!id;
+  $('#dPt').textContent=id?'Modifier la parcelle':'Nouvelle parcelle';$('#delP').hidden=!id;$('#moveP').hidden=!id;$('#histP').hidden=!id||!sb;
   const q=ll||[p.lat,p.lon];$('#pGeo').textContent=(rp?'Parcelle détectée : '+fr(rp.s,2)+' ha'+(CULT[rp.c]?' (déclarée en '+CULT[rp.c]+' au RPG)':'')+'. ':ll?'Aucune parcelle agricole déclarée trouvée ici : saisis la surface. ':'')+(isFinite(q[0])&&q[0]!==null?'Point : '+(+q[0]).toFixed(5)+', '+(+q[1]).toFixed(5):'');
   $('#dP').showModal()}
 $('#cancelP').onclick=()=>$('#dP').close();
+/* historique : écrit par la base (table parcelles_historique, voir historique.sql) */
+const HL={fid:'Fournisseur',nom:'Nom',saison:'Saison',type:'Culture',statut:'Statut',ha:'Surface (ha)',bottes:'Bottes pressées',bBarg:'Bottes bargées',bRam:'Bottes ramassées',cBarg:'Cassées au bargage',cRam:'Cassées au ramassage',cRep:'Cassées repassées',cPerdue:'Cassées perdues',cLieu:'Lieu des cassées',rChamp:'Repassées au champ',rPresse:'Repassées à la presse',t:'Tonnage (t)',notes:'Notes'};
+const hVal=(k,v)=>{if(v==null||v==='')return '—';if(k==='fid')return (F.find(f=>f.id===v)||{}).nom||'(supprimé)';if(k==='statut')return (PS[v]||{}).l||v;return String(v)};
+const hWho=r=>r.user_email?r.user_email.split('@')[0]:'inconnu';
+function hDiff(a,b){a=a||{};b=b||{};const out=[];
+  for(const k of Object.keys(HL)){const x=a[k]??'',y=b[k]??'';if(String(x)!==String(y))out.push(`<li><strong>${esc(HL[k])}</strong> : ${esc(hVal(k,x))} → ${esc(hVal(k,y))}</li>`)}
+  if(a.lat!==b.lat||a.lon!==b.lon||JSON.stringify(a.poly||null)!==JSON.stringify(b.poly||null))out.push('<li><strong>Emplacement</strong> déplacé sur la carte</li>');
+  return out}
+$('#histP').onclick=async()=>{const p=P.find(x=>x.id===pEdit);if(!p||!sb)return;
+  $('#dHs').textContent=[(F.find(f=>f.id===p.fid)||{}).nom,p.nom,p.saison].filter(Boolean).join(' · ');
+  const el=$('#hList');el.innerHTML='<p class="note">Chargement…</p>';$('#dH').showModal();
+  const{data,error}=await sb.from('parcelles_historique').select('action,avant,apres,user_email,fait_le').eq('parcelle_id',p.id).order('fait_le',{ascending:false}).limit(300);
+  if(error){el.innerHTML='<p class="note">'+(/parcelles_historique|relation|schema cache/i.test(error.message||'')?'Historique pas encore activé : colle le fichier historique.sql dans Supabase (SQL Editor) et clique sur Run.':'Erreur : '+esc(error.message||error))+'</p>';return}
+  if(!data.length){el.innerHTML='<p class="note">Aucun changement enregistré depuis l\'activation de l\'historique.</p>';return}
+  el.innerHTML=data.map(r=>{const d=new Date(r.fait_le).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
+    const ch=r.action==='modif'?hDiff(r.avant,r.apres):[];
+    const t=r.action==='ajout'?'a créé la parcelle':r.action==='suppression'?'a supprimé la parcelle':ch.length?'a modifié':'a enregistré sans changement visible';
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong>${esc(hWho(r))}</strong> ${t}<br><small class="note">${esc(d)}${r.user_email?' · '+esc(r.user_email):''}</small></div>${ch.length?`<ul style="margin:6px 0 0;padding-left:18px">${ch.join('')}</ul>`:''}</div>`}).join('')};
 $('#fP').onsubmit=async e=>{e.preventDefault();const fm=e.target;const old=P.find(x=>x.id===pEdit);
   const o={...(old||{}),id:pEdit||uid()};for(const k of ['fid','nom','saison','type','ha','bottes','bBarg','bRam','cBarg','cRam','t','notes','statut'])o[k]=String(fm[k].value).trim();
   if(o.statut==='termine'&&pendP(o)){const s=fm.statut;s.setCustomValidity('Pas de « Terminé » tant qu\'il reste des bottes cassées à repasser');s.reportValidity();s.addEventListener('change',()=>s.setCustomValidity(''),{once:true});return}

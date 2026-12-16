@@ -208,7 +208,6 @@ textarea{min-height:110px;resize:vertical}
 
 <section class="view" id="v-tableau">
   <div class="bar"><h2>Tableau de bord</h2><select id="dYear" style="max-width:200px" aria-label="Saison"></select></div>
-  <div class="casse" id="dCaW" hidden><h3>Bottes à repasser</h3><div id="dCa"></div></div>
   <div class="dk" id="dK"></div>
   <div class="dg">
     <div class="pn"><h3>Tonnage par fournisseur</h3><div id="dTop"></div></div>
@@ -284,6 +283,7 @@ a.edb{text-decoration:none}.tbl td.ed+td.ed{padding-inline-start:0}
   </div>
   <div class="chips" id="pSt" style="margin:-4px 0 10px" aria-label="Filtrer par statut"></div>
   <div class="psum" id="pSum"></div>
+  <div class="casse" id="dCaW" hidden><h3>Bottes à repasser</h3><div id="dCa"></div></div>
   <div class="mapwrap">
     <div id="pmap" role="region" aria-label="Carte des parcelles"></div>
     <div class="side" id="pList" style="max-height:min(66vh,640px)"></div>
@@ -865,6 +865,7 @@ async function savP(o){if(db){try{await db.doc('parcelles/'+o.id).set(o)}catch(e
 function drawP(){
   const Y=[...new Set([camp(today()),...P.map(p=>String(p.saison||''))].filter(Boolean))].sort().reverse();
   if(!pY||(pY!=='tout'&&!Y.includes(pY)))pY=Y.find(y=>P.some(p=>String(p.saison)===y))||camp(today());
+  drawCasse();
   $('#pYear').innerHTML=['tout',...Y].map(y=>`<option value="${y}" ${y===pY?'selected':''}>${y==='tout'?'Toutes les saisons':'Saison '+y}</option>`).join('');
   const nm=id=>(F.find(f=>f.id===id)||{}).nom||'(supprimé)';
   const inY=P.filter(p=>pY==='tout'||String(p.saison)===pY);
@@ -983,6 +984,21 @@ $('#pFo').onchange=e=>{pFid=e.target.value;drawP();fitP()};
 let dY=null;
 const fr=(n,d=0)=>n.toLocaleString('fr-FR',{maximumFractionDigits:d});
 function bars(el,rows,unit){const mx=Math.max(...rows.map(r=>r[1]),0);el.innerHTML=rows.length?rows.map(([n,v,c])=>`<div class="br"><span class="nm" title="${esc(n)}">${c?`<span class="dot" style="background:${c}"></span>`:''}${esc(n)}</span><span class="tr"><i style="width:${mx?(v/mx*100).toFixed(1):0}%"></i></span><span class="v">${fr(v,unit==='t'?1:0)} ${unit}</span></div>`).join(''):'<p class="note">Rien pour cette saison.</p>'}
+/* bottes cassées à repasser : rubrique Saison, en haut de l'onglet Parcelles (saison choisie dans Parcelles) */
+function drawCasse(){const PL=P.filter(p=>!pY||pY==='tout'||String(p.saison)===String(pY));const cb=PL.reduce((s,p)=>s+num(p.cBarg),0),cr=PL.reduce((s,p)=>s+num(p.cRam),0),pr=PL.reduce((s,p)=>s+num(p.bottes),0),tot=cb+cr;
+   const pend=p=>Math.max(0,num(p.cBarg)+num(p.cRam)-num(p.cRep)-num(p.cPerdue));
+   const rows=PL.filter(p=>pend(p)).sort((a,b)=>pend(b)-pend(a));
+   $('#dCaW').hidden=!rows.length;
+   $('#dCa').innerHTML=rows.length?rows.map(p=>`<div class="rl" style="align-items:center"><span><strong>${esc(fNom(p.fid))}</strong><br><small class="note">${esc([p.nom,pend(p)+' botte'+(pend(p)>1?'s':'')+' à repasser'].filter(Boolean).join(' · '))}</small></span><span style="display:flex;gap:8px;align-items:center"><button type="button" class="btn s rep" data-id="${esc(p.id)}" style="background:var(--card)">✓ Repassée</button>${isFinite(p.lat)&&p.lat!==null?`<a class="edb" style="text-decoration:none" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers la parcelle de ${esc(fNom(p.fid))}" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination=${p.lat},${p.lon}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg></a>`:''}</span></div>`).join(''):''
+   $('#dCa').querySelectorAll('.rep').forEach(b=>b.onclick=()=>{const p=P.find(x=>x.id===b.dataset.id);if(!p)return;
+     $('#dRps').textContent=[fNom(p.fid),p.nom,pend(p)+' botte'+(pend(p)>1?'s':'')+' à repasser'].filter(Boolean).join(' · ');
+     const done=l=>{$('#dRp').close();
+       const ck=num(p.cRam)>0?'cRam':'cBarg',bk=l==='rChamp'?'bBarg':(ck==='cRam'?'bRam':'bBarg');
+       const o={...p,[ck]:String(Math.max(0,num(p[ck])-1)),[bk]:String(num(p[bk])+1),[l]:String(num(p[l])+1)};
+       if(l==='rChamp')o.bottes=String(num(p.bottes)+1);
+       savP(o);toast('Botte repassée ('+(l==='rPresse'?'presse':'champ')+') · '+fNom(p.fid),()=>savP(p))};
+     $('#champRp').onclick=()=>done('rChamp');$('#presseRp').onclick=()=>done('rPresse');$('#cancelRp').onclick=()=>$('#dRp').close();
+     $('#dRp').showModal()})}
 function drawD(){
   const Y=years();if(!dY||(!Y.includes(dY)))dY=camp(today());
   $('#dYear').innerHTML=Y.map(y=>`<option value="${y}" ${y===dY?'selected':''}>Saison ${y}</option>`).join('');
@@ -1009,20 +1025,7 @@ function drawD(){
   bars($('#dTy'),Object.entries(byT).sort((a,b)=>b[1]-a[1]),'t');
   const cnt={};F.forEach(f=>{const k=stOf(f);cnt[k]=(cnt[k]||0)+1});
   bars($('#dFo'),Object.entries(STATUTS).filter(([k])=>cnt[k]).map(([k,v])=>[v.l,cnt[k],v.c]),'');
-  {const PL=P.filter(p=>String(p.saison)===dY);const cb=PL.reduce((s,p)=>s+num(p.cBarg),0),cr=PL.reduce((s,p)=>s+num(p.cRam),0),pr=PL.reduce((s,p)=>s+num(p.bottes),0),tot=cb+cr;
-   const pend=p=>Math.max(0,num(p.cBarg)+num(p.cRam)-num(p.cRep)-num(p.cPerdue));
-   const rows=PL.filter(p=>pend(p)).sort((a,b)=>pend(b)-pend(a));
-   $('#dCaW').hidden=!rows.length;
-   $('#dCa').innerHTML=rows.length?rows.map(p=>`<div class="rl" style="align-items:center"><span><strong>${esc(nm(p.fid))}</strong><br><small class="note">${esc([p.nom,pend(p)+' botte'+(pend(p)>1?'s':'')+' à repasser'].filter(Boolean).join(' · '))}</small></span><span style="display:flex;gap:8px;align-items:center"><button type="button" class="btn s rep" data-id="${esc(p.id)}" style="background:var(--card)">✓ Repassée</button>${isFinite(p.lat)&&p.lat!==null?`<a class="edb" style="text-decoration:none" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers la parcelle de ${esc(nm(p.fid))}" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination=${p.lat},${p.lon}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg></a>`:''}</span></div>`).join(''):''
-   $('#dCa').querySelectorAll('.rep').forEach(b=>b.onclick=()=>{const p=P.find(x=>x.id===b.dataset.id);if(!p)return;
-     $('#dRps').textContent=[nm(p.fid),p.nom,pend(p)+' botte'+(pend(p)>1?'s':'')+' à repasser'].filter(Boolean).join(' · ');
-     const done=l=>{$('#dRp').close();
-       const ck=num(p.cRam)>0?'cRam':'cBarg',bk=l==='rChamp'?'bBarg':(ck==='cRam'?'bRam':'bBarg');
-       const o={...p,[ck]:String(Math.max(0,num(p[ck])-1)),[bk]:String(num(p[bk])+1),[l]:String(num(p[l])+1)};
-       if(l==='rChamp')o.bottes=String(num(p.bottes)+1);
-       savP(o);toast('Botte repassée ('+(l==='rPresse'?'presse':'champ')+') · '+nm(p.fid),()=>savP(p))};
-     $('#champRp').onclick=()=>done('rChamp');$('#presseRp').onclick=()=>done('rPresse');$('#cancelRp').onclick=()=>$('#dRp').close();
-     $('#dRp').showModal()})}
+  drawCasse();
   const old=d=>!d||(Date.now()-new Date(d+'T12:00').getTime())>30*864e5;
   const R=[...L.filter(a=>(a.statut||'a')==='a').map(a=>({f:F.find(f=>f.id===a.fid),w:'achat en cours · '+fr(num(a.t),1)+' t'})),
     ...F.filter(f=>stOf(f)==='jaune'&&old(f.contact)).sort((a,b)=>(a.contact||'').localeCompare(b.contact||'')).map(f=>({f,w:f.contact?'contacté le '+fmtD(f.contact):'jamais contacté'}))].filter(r=>r.f).slice(0,10);

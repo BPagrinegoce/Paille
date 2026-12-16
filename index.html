@@ -605,7 +605,7 @@ function initMap(){
   map.on('click',e=>{if(!S.placing)return;const f=F.find(x=>x.id===S.placing);S.placing=null;document.body.classList.remove('placing');$('#placeNote').hidden=true;
     if(f){put('fournisseurs',{...f,lat:+e.latlng.lat.toFixed(5),lon:+e.latlng.lng.toFixed(5)});toast('Position enregistrée pour '+f.nom)}});
 }
-let fitted=true,pSaved=false;
+let fitted=true,pSaved=false,popF=null;
 /* garde en mémoire (sur cet appareil) le dernier endroit et zoom de chaque carte */
 function keepView(m,k){let ok=false;try{const v=JSON.parse(localStorage.getItem('vue-'+k)||'null');if(v&&isFinite(v[0])&&isFinite(v[2])){m.setView([v[0],v[1]],v[2],{animate:false});ok=true}}catch(e){}
   m.on('moveend',()=>{if(!m.getSize().x)return;const c=m.getCenter();try{localStorage.setItem('vue-'+k,JSON.stringify([+c.lat.toFixed(5),+c.lng.toFixed(5),m.getZoom()]))}catch(e){}});return ok}
@@ -625,12 +625,15 @@ function drawMap(){
       p.querySelector('.g').href=satG(f);p.querySelector('.i').href=satI(f);
       p.querySelector('strong').textContent=f.nom;
       p.querySelector('.t1').textContent=[f.commune,f.cp].filter(Boolean).join(' ')+(f.tel?' · '+f.tel:'');
-      p.querySelector('.t0').innerHTML='<strong>'+esc(SY)+'</strong> : '+esc(STATUTS[stOf(f)].l)+'<br><strong>'+esc(prevY())+'</strong> : '+esc(STATUTS[stY(f,prevY())].l);
+      {const t0=p.querySelector('.t0');t0.innerHTML='<label style="display:flex;align-items:center;gap:6px;font-weight:700;margin:2px 0">'+esc(SY)+'<select class="pst" style="min-height:36px;padding:4px 8px;font:inherit;font-weight:400;flex:1"></select></label><span style="color:var(--mute)">'+esc(prevY())+' : '+esc(STATUTS[stY(f,prevY())].l)+'</span>';
+        const sel=t0.querySelector('.pst');sel.innerHTML=Object.entries(STATUTS).map(([k,v])=>`<option value="${k}">${esc(v.l)}</option>`).join('');sel.value=stOf(f);
+        sel.onchange=async()=>{const v=sel.value,cur=F.find(x=>x.id===f.id)||f,o={...cur,stY:{...(cur.stY||{}),[SY]:v}};if(SY===ST0)o.statut=v;popF=f.id;await put('fournisseurs',o);toast(f.nom+' : '+STATUTS[v].l+' ('+SY+')')}}
       p.querySelector('.t2').textContent=[f.ha?f.ha+' ha':'',f.tha?f.tha+' t/ha':'',typesOf(f).join(', '),f.dispo?f.dispo+' t dispo':'',f.prix?f.prix+' €/t':''].filter(Boolean).join(' · ');
       {const tel=telFmt(String(f.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0]),c=p.querySelector('.call');
         if(tel.replace(/\D/g,'').length>=9){c.href='tel:'+tel;c.textContent='Appeler '+String(f.tel).split(/\s*[\/;,]\s*|\s+ou\s+/)[0]}else{c.remove()}
         p.querySelector('.go').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+f.lat+','+f.lon;}
       m.bindPopup(p);m.bindTooltip(f.nom);m.addTo(layer);m._fid=f.id});
+    if(popF){const m=layer.getLayers().find(l=>l._fid===popF);popF=null;if(m)m.openPopup()}
     if(!fitted&&layer.getLayers().length){map.fitBounds(layer.getBounds().pad(.3),{maxZoom:9});fitted=true}}
   const el=$('#mapList');
   el.innerHTML=list.length?list.map(f=>`<button class="pin" data-id="${esc(f.id)}"><strong><span class="dot" style="background:${pinColor(f)}"></span>${esc(f.nom)}</strong><small>${esc([f.commune,f.cp].filter(Boolean).join(' '))}${isFinite(f.lat)&&f.lat!==null?'':' · pas encore placé'}${f.dispo?' · '+esc(f.dispo)+' t':''}<br>${esc(prevY())} : ${esc(STATUTS[stY(f,prevY())].l)}</small></button>`).join(''):`<div class="empty">Aucun fournisseur.<br><button class="btn p" style="margin-top:10px" id="add0">+ Ajouter le premier</button></div>`;

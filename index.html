@@ -1315,7 +1315,14 @@ async function start(){db=mkDb();$('#logout').hidden=false;setSync('Connexion…
   const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=RUB[L[0]].v[0];else route()}
 if(!sb){local=true;loadLocal();cLoadLocal();render();cRender();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
 else{
-  sb.auth.getSession().then(({data})=>{if(data.session)start();else $('#login').hidden=false});
+  /* on reste connecté tant qu'on utilise l'appli ; après 7 jours sans l'ouvrir, il faut se reconnecter */
+  const IDLE=7*864e5,LA='bp-derniere-activite';
+  const lastAct=()=>{try{return +localStorage.getItem(LA)||0}catch(e){return 0}};
+  let tAct=0;const touchAct=()=>{const n=Date.now();if(n-tAct<60e3)return;tAct=n;try{localStorage.setItem(LA,String(n))}catch(e){}};
+  const idleOut=async()=>{await sb.auth.signOut();try{localStorage.removeItem(LA)}catch(e){}$('#login').hidden=false;$('#loginErr').textContent='Tu as été déconnecté après une semaine sans utiliser l\'appli : reconnecte-toi.'};
+  addEventListener('pointerdown',touchAct,{passive:true});addEventListener('keydown',touchAct);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;const l=lastAct();if(l&&Date.now()-l>IDLE){idleOut().then(()=>location.reload())}else touchAct()});
+  sb.auth.getSession().then(async({data})=>{if(data.session){const l=lastAct();if(l&&Date.now()-l>IDLE){await idleOut();return}touchAct();start()}else $('#login').hidden=false});
   $('#fLogin').onsubmit=async e=>{e.preventDefault();const f=e.target;$('#loginErr').textContent='Connexion en cours…';
     let error=null;try{const r=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.pw.value});error=r.error}catch(x){error=x}
     if(error){const m=String(error.message||'');$('#loginErr').textContent=/confirm/i.test(m)?'Compte pas encore confirmé : dans Supabase, Authentication > Users, confirme cet utilisateur.':/invalid/i.test(m)?'E-mail ou mot de passe incorrect, ou compte pas encore créé dans Supabase (Authentication > Users).':'Connexion impossible : '+m;return}$('#loginErr').textContent='';$('#login').hidden=true;try{start()}catch(x){alert('Erreur au démarrage : '+x.message)}};

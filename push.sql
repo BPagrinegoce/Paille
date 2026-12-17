@@ -31,6 +31,8 @@ create table if not exists public.push_journal (
 alter table public.push_journal enable row level security;
 
 grant all on public.push_abonnements, public.push_config, public.push_journal to service_role;
+-- l'envoi automatique doit pouvoir lire les fiches pour calculer les relances
+grant select on public.fournisseurs, public.achats, public.parcelles, public.profils to service_role;
 
 -- 4) L'appli lit seulement la clé publique
 create or replace function public.vapid_public() returns text

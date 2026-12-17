@@ -1135,7 +1135,7 @@ function drawCRM(){const nF=F.filter(isFour).length;
       <h4><span>${esc(f.nom)}</span><span class="bdg">${esc(g.l)}</span></h4>
       ${i.why?`<div class="why">${esc(i.why)}</div>`:''}
       <div class="mt"><strong style="color:var(--ink)">${isFour(f)?'Fournisseur':'Prospect'}</strong><span>${esc(f.commune||'Commune ?')}</span><span>Contact : ${esc(ago(f.contact))}</span>${f.relance&&i.stage!=='ok'?`<span class="${i.rl>0?'late':''}">Relance : ${esc(fmtD(f.relance))}</span>`:''}${i.t?`<span>${fr(i.t,0)} t achetées</span>`:i.pot?`<span>≈ ${fr(i.pot,0)} t possibles${f.ha?' ('+fr(num(f.ha),0)+' ha)':''}</span>`:''}</div>
-      ${last?`<div class="ln" title="${esc(last.t)}">${esc(fmtD(last.d))} · ${esc(last.t)}</div>`:''}
+      ${last?`<div style="display:flex;gap:6px;align-items:flex-start"><div class="ln" style="flex:1" title="${esc(last.t)}">${esc(fmtD(last.d))} · ${esc(last.t)}</div><button type="button" class="lnx" title="Effacer cette note" aria-label="Effacer la note de ${esc(f.nom)}" style="flex:none;min-width:32px;min-height:32px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:#b23a1e">✕</button></div>`:''}
       <div class="cact">
         <button type="button" class="btn s p cr" style="min-height:40px">Compte-rendu</button>
         <select class="cs" aria-label="Statut de ${esc(f.nom)}">${opt(f)}</select>
@@ -1145,6 +1145,8 @@ function drawCRM(){const nF=F.filter(isFour).length;
   $('#crmL').querySelectorAll('.cc').forEach(c=>{const f=F.find(x=>x.id===c.dataset.id);if(!f)return;
     c.querySelector('.cr').onclick=()=>openX(f);
     c.querySelector('.ef').onclick=()=>openF(f.id);
+    {const x=c.querySelector('.lnx');if(x)x.onclick=()=>{const H=f.hist||[];let k=-1;for(let j=H.length-1;j>=0;j--)if(H[j].t){k=j;break}if(k<0)return;
+      const h=H[k],o={...f,hist:h.s?H.map((e,j)=>j===k?{...e,t:''}:e):H.filter((_,j)=>j!==k)};{const q=F.findIndex(y=>y.id===f.id);if(q>=0)F[q]=o}put('fournisseurs',o);drawCRM();toast('Note effacée · '+f.nom,()=>put('fournisseurs',f))}}
     c.querySelector('.cs').onchange=e=>{const v=e.target.value;const o={...setSt(f,dY,v),hist:[...(f.hist||[]),{d:today(),s:'Statut '+dY+' : '+STATUTS[v].l}].slice(-60)};put('fournisseurs',o);toast(f.nom+' : '+STATUTS[v].l+' ('+dY+')',()=>put('fournisseurs',f))}})}
 $('#crmQ').oninput=e=>{crmQ=e.target.value.trim();crmAll=false;drawCRM()};
 $('#crmNew').onclick=()=>openF(null);

@@ -717,7 +717,7 @@ function openF(id){
   const f=F.find(x=>x.id===id)||{};S.editF=id;
   const fm=$('#fF');fm.reset();fm._ll=null;
   for(const k of ['nom','tel','email','adresse','commune','cp','types','dispo','prix','ha','tonnes','tha','contact','relance','notes'])if(fm[k])fm[k].value=f[k]??'';
-  {const H=(f.hist||[]).slice().reverse();$('#fHistW').hidden=!H.length;$('#fHist').innerHTML=H.map(h=>`<li><b>${esc(fmtD(h.d))}</b>${h.s?' · '+esc(h.s):''}${h.t?'<br>'+esc(h.t):''}</li>`).join('')}
+  drawHist(f);
   fm.statut.value=id?stOf(f):'bleu';$('#fStY').textContent=SY+(id?' (en '+prevY()+' : '+STATUTS[stY(f,prevY())].l+')':'');
   {const auto=!!(id&&P.some(p=>p.fid===id));for(const k of ['ha','tonnes','tha'])fm[k].readOnly=auto;
     $('#haNote').textContent=auto?'Surface, tonnage et moyenne calculés automatiquement depuis ses parcelles de la saison '+(f.haSaison||'')+' (onglet Parcelles).':''}
@@ -727,6 +727,10 @@ function openF(id){
   if(id&&isFinite(f.lat)&&f.lat!==null){const x=document.createElement('div');x.innerHTML='<a target="_blank" rel="noopener">Voir en satellite (Google)</a> · <a target="_blank" rel="noopener">Géoportail IGN</a>';const l=x.querySelectorAll('a');l[0].href=satG(f);l[1].href=satI(f);gn.append(x)}
   $('#dF').showModal();
 }
+function drawHist(f){const H=(f.hist||[]).map((h,i)=>[h,i]).reverse();$('#fHistW').hidden=!H.length;
+  $('#fHist').innerHTML=H.map(([h,i])=>`<li style="display:flex;gap:8px;align-items:flex-start"><span style="flex:1"><b>${esc(fmtD(h.d))}</b>${h.s?' · '+esc(h.s):''}${h.t?'<br>'+esc(h.t):''}</span><button type="button" class="edb" data-i="${i}" title="Supprimer cette ligne" aria-label="Supprimer la ligne du ${esc(fmtD(h.d))}" style="flex:none;color:#b23a1e">✕</button></li>`).join('');
+  $('#fHist').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const cur=F.find(x=>x.id===f.id)||f;const i=+b.dataset.i;const o={...cur,hist:(cur.hist||[]).filter((_,j)=>j!==i)};
+    {const k=F.findIndex(x=>x.id===o.id);if(k>=0)F[k]=o}put('fournisseurs',o);drawHist(o);toast('Ligne d\'historique supprimée',()=>{put('fournisseurs',cur);drawHist(cur)})})}
 $('#cancelF').onclick=()=>$('#dF').close();
 $('#fF').onsubmit=async e=>{
   e.preventDefault();const fm=e.target;const old=F.find(x=>x.id===S.editF);
@@ -1231,12 +1235,17 @@ async function drawAdm(){const el=$('#tAdm');if(!sb||!ME.admin){el.innerHTML='';
   const{data,error}=await sb.from('profils').select('user_id,email,nom,admin,rubriques').order('email');
   if(error){el.innerHTML='<tbody><tr><td>Erreur : '+esc(error.message)+'</td></tr></tbody>';return}
   ADM=data;
-  el.innerHTML='<thead><tr><th>Compte</th><th>Nom affiché</th><th>Rubriques</th><th>Admin</th></tr></thead><tbody>'+ADM.map(p=>`<tr data-u="${esc(p.user_id)}"><td><strong>${esc(p.email||'')}</strong></td><td><input class="anom" value="${esc(p.nom||'')}" placeholder="Prénom" style="max-width:180px"></td><td>${Object.keys(RUB).map(r=>`<label><input type="checkbox" data-r="${r}" ${(p.rubriques||[]).includes(r)?'checked':''}>${esc(RUB[r].t)}</label>`).join('')}</td><td><label><input type="checkbox" class="aadm" ${p.admin?'checked':''} ${p.user_id===ME.id?'disabled title="Tu ne peux pas te retirer toi-même"':''}>Admin</label></td></tr>`).join('')+'</tbody>';
+  el.innerHTML='<thead><tr><th>Compte</th><th>Nom affiché</th><th>Rubriques</th><th>Admin</th><th></th></tr></thead><tbody>'+ADM.map(p=>`<tr data-u="${esc(p.user_id)}"><td><strong>${esc(p.email||'')}</strong></td><td><input class="anom" value="${esc(p.nom||'')}" placeholder="Prénom" style="max-width:180px"></td><td>${Object.keys(RUB).map(r=>`<label><input type="checkbox" data-r="${r}" ${(p.rubriques||[]).includes(r)?'checked':''}>${esc(RUB[r].t)}</label>`).join('')}</td><td><label><input type="checkbox" class="aadm" ${p.admin?'checked':''} ${p.user_id===ME.id?'disabled title="Tu ne peux pas te retirer toi-même"':''}>Admin</label></td><td>${p.user_id===ME.id?'':`<button type="button" class="btn s adel" style="color:#b23a1e;border-color:#b23a1e">Supprimer</button>`}</td></tr>`).join('')+'</tbody>';
   el.querySelectorAll('tr[data-u]').forEach(tr=>{const u=tr.dataset.u,p=ADM.find(x=>x.user_id===u);
     const save=async ch=>{const{error}=await sb.from('profils').update(ch).eq('user_id',u);if(error){toast('Erreur : '+error.message);drawAdm();return}Object.assign(p,ch);toast('Enregistré pour '+(p.nom||p.email))};
     tr.querySelectorAll('input[data-r]').forEach(c=>c.onchange=()=>save({rubriques:[...tr.querySelectorAll('input[data-r]:checked')].map(x=>x.dataset.r)}));
     tr.querySelector('.aadm').onchange=e=>save({admin:e.target.checked});
-    tr.querySelector('.anom').onchange=e=>save({nom:e.target.value.trim()})})}
+    tr.querySelector('.anom').onchange=e=>save({nom:e.target.value.trim()});
+    const db_=tr.querySelector('.adel');if(db_)db_.onclick=async()=>{const who=p.nom?p.nom+' ('+p.email+')':p.email;
+      if(!confirm('Supprimer définitivement le compte de '+who+' ?\n\nLa personne ne pourra plus se connecter. Ses saisies (fournisseurs, achats, parcelles…) restent dans l\'appli. Ça ne peut pas être annulé.'))return;
+      db_.disabled=true;const{error}=await sb.rpc('supprimer_compte',{cible:u});
+      if(error){db_.disabled=false;toast(/supprimer_compte|function|schema cache/i.test(error.message)?'Il manque un réglage : lance le fichier supprimer-comptes.sql dans Supabase (SQL Editor), puis réessaie.':'Erreur : '+error.message);return}
+      ADM=ADM.filter(x=>x.user_id!==u);toast('Compte de '+who+' supprimé');drawAdm()}})}
 
 /* création d'un compte depuis l'écran Comptes : inscription par un 2e client Supabase (la session de l'admin n'est pas touchée),
    puis l'admin donne le prénom et les rubriques au profil créé automatiquement */

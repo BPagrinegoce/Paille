@@ -88,3 +88,6 @@ Ouvre `config.js` avec le Bloc-notes et colle ces deux valeurs à la place de `C
 
 - **Le plus simple** : donne à Claude l'accès à ton dépôt GitHub `paille`. Claude modifie le code directement, et le site se met à jour tout seul en une minute.
 - **Sinon** : remplace `index.html` dans GitHub avec **Add file > Upload files**.
+
+## Supprimer un compte
+Pour que le bouton « Supprimer » de l’écran Comptes marche, colle une fois le fichier `supprimer-comptes.sql` dans Supabase > SQL Editor > New query, puis « Run ».

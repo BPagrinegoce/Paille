@@ -6,7 +6,8 @@ import webpush from 'web-push';
 const cfg = fs.readFileSync(new URL('../config.js', import.meta.url), 'utf8');
 const URL_ = (cfg.match(/url:\s*"([^"]+)"/) || [])[1];
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const TEST = process.env.MODE === 'test';
+const DEMO = process.env.MODE === 'demo';
+const TEST = process.env.MODE === 'test' || DEMO;
 if (!URL_ || !KEY) { console.error('Il manque le secret GitHub SUPABASE_SERVICE_ROLE_KEY.'); process.exit(1); }
 
 const H = { apikey: KEY, 'Content-Type': 'application/json', ...(KEY.startsWith('ey') ? { Authorization: 'Bearer ' + KEY } : {}) };
@@ -51,7 +52,11 @@ const camp = d => { if (!d) return ''; const [y, m] = d.split('-').map(Number); 
 const Y = camp(today);
 const dd = d => Math.round((new Date(today + 'T12:00Z') - new Date(d + 'T12:00Z')) / 864e5);
 const done = f => (f.stY || {})[Y] === 'vertf' || A.some(a => a.fid === f.id && camp(a.date) === Y && (a.statut === 's' || a.statut === 'v'));
-const L = F.filter(f => f.relance && f.relance <= today && !done(f)).sort((a, b) => a.relance.localeCompare(b.relance));
+let L = F.filter(f => f.relance && f.relance <= today && !done(f)).sort((a, b) => a.relance.localeCompare(b.relance));
+if (DEMO) { // exemple : 3 vrais fournisseurs non achetés, dont un en retard
+  const shift = n => { const d = new Date(today + 'T12:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  L = F.filter(f => !done(f) && f.nom).sort(() => Math.random() - .5).slice(0, 3).map((f, i) => ({ ...f, relance: shift(i === 0 ? 2 : 0) }));
+}
 const enCours = A.filter(a => camp(a.date) === Y && (a.statut || 'a') === 'a').length;
 console.log(`${L.length} relance(s), ${enCours} achat(s) en cours, ${subs.length} téléphone(s) abonné(s).`);
 if (!L.length && !TEST) { console.log('Rien à relancer : pas de notification.'); process.exit(0); }
@@ -61,7 +66,7 @@ const body = L.length
   ? names.join(', ') + (L.length > 6 ? ` et ${L.length - 6} autres` : '') + (enCours ? ` · ${enCours} achat${enCours > 1 ? 's' : ''} en cours` : '')
   : 'Test : rien à relancer aujourd’hui.';
 const head = L.length ? `${L.length} relance${L.length > 1 ? 's' : ''} aujourd’hui : ` : '';
-const payload = JSON.stringify({ title: 'BP Agrinégoce', body: head + body, url: './#tableau', tag: 'relances-' + today });
+const payload = JSON.stringify({ title: DEMO ? 'BP Agrinégoce (exemple)' : 'BP Agrinégoce', body: head + body, url: './#tableau', tag: 'relances-' + today });
 
 const ok = new Set(prof.filter(x => x.admin || (x.rubriques || []).includes('paille')).map(x => x.user_id));
 let n = 0;

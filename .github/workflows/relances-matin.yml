@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "test = envoyer tout de suite une notification d'essai"
+        description: "test = notification d'essai tout de suite · demo = exemple avec des relances"
         default: "test"
 jobs:
   envoi:

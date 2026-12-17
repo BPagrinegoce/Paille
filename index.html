@@ -1091,7 +1091,7 @@ const STG={
   ok:{l:'Acheté cette saison',c:'#2f6b1f'},
   orange:{l:'Pas intéressé',c:'#E87539'},
   gris:{l:'Pas encore vus cette saison',c:'#B1B1B1'}};
-let crmS='todo',crmQ='';
+let crmS='todo',crmQ='',crmAll=false;
 const setSt=(f,y,v)=>{y=String(y);const o={...f,stY:{...(f.stY||{}),[y]:v}};if(y===ST0)o.statut=v;return o};
 const dd=d=>d?Math.round((new Date(today()+'T12:00')-new Date(d+'T12:00'))/864e5):null;
 const ago=d=>{const n=dd(d);return n===null?'jamais':n<=0?"aujourd'hui":n===1?'hier':n<60?'il y a '+n+' j':'il y a '+Math.round(n/30)+' mois'};
@@ -1110,7 +1110,7 @@ function drawCRM(){const I=new Map(F.map(f=>[f.id,crmInfo(f)]));const n={todo:0}
   F.forEach(f=>{const i=I.get(f.id);n[i.stage]=(n[i.stage]||0)+1;if(i.why)n.todo++});
   const pt=k=>{const L=F.filter(f=>I.get(f.id).stage===k);return L.reduce((s,f)=>s+(k==='ok'||k==='nego'?I.get(f.id).t:I.get(f.id).pot),0)};
   $('#crmS').innerHTML=Object.entries(STG).filter(([k])=>k==='todo'||n[k]).map(([k,v])=>{const t=k==='todo'?0:pt(k);return `<button type="button" class="chip${k==='todo'?' todo':''}" aria-pressed="${crmS===k}" data-k="${k}">${k==='todo'?'':`<span class="dot" style="background:${v.c}"></span>`}${esc(v.l)}<b>${n[k]||0}</b>${t?`<small class="note" style="margin-left:6px">${fr(t,0)} t</small>`:''}</button>`}).join('');
-  $('#crmS').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{crmS=b.dataset.k;drawCRM()});
+  $('#crmS').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{crmS=b.dataset.k;crmAll=false;drawCRM()});
   const q=crmQ.toLowerCase();
   let L=F.filter(f=>q?[f.nom,f.commune,f.cp,f.notes,f.tel].join(' ').toLowerCase().includes(q):crmS==='todo'?!!I.get(f.id).why:I.get(f.id).stage===crmS);
   L.sort((a,b)=>{const x=I.get(a.id),y=I.get(b.id);return x.pr-y.pr||(x.rl??-1e9)-(y.rl??-1e9)&&-((x.rl??-1e9)-(y.rl??-1e9))||(a.contact||'').localeCompare(b.contact||'')||a.nom.localeCompare(b.nom)});
@@ -1118,7 +1118,8 @@ function drawCRM(){const I=new Map(F.map(f=>[f.id,crmInfo(f)]));const n={todo:0}
   const ic={tel:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/></svg>',
     go:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg>',
     ed:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'};
-  $('#crmL').innerHTML=L.length?L.slice(0,120).map(f=>{const i=I.get(f.id),g=STG[i.stage],tel=String(f.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0].trim(),td=tel?telFmt(tel):'',last=(f.hist||[]).filter(h=>h.t).slice(-1)[0],r=routeOf(f);
+  const N=crmAll?L.length:9;
+  $('#crmL').innerHTML=L.length?L.slice(0,N).map(f=>{const i=I.get(f.id),g=STG[i.stage],tel=String(f.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0].trim(),td=tel?telFmt(tel):'',last=(f.hist||[]).filter(h=>h.t).slice(-1)[0],r=routeOf(f);
     return `<article class="cc" style="--c:${g.c}" data-id="${esc(f.id)}">
       <h4><span>${esc(f.nom)}</span><span class="bdg">${esc(g.l)}</span></h4>
       ${i.why?`<div class="why">${esc(i.why)}</div>`:''}
@@ -1128,12 +1129,13 @@ function drawCRM(){const I=new Map(F.map(f=>[f.id,crmInfo(f)]));const n={todo:0}
         <button type="button" class="btn s p cr" style="min-height:40px">Compte-rendu</button>
         <select class="cs" aria-label="Statut de ${esc(f.nom)}">${opt(f)}</select>
         <span class="go">${td.replace(/\D/g,'').length>=9?`<a href="tel:${esc(td)}" title="Appeler" aria-label="Appeler ${esc(f.nom)}">${ic.tel}</a>`:''}${r?`<a href="${esc(r)}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(f.nom)}">${ic.go}</a>`:''}<button type="button" class="ef" title="Fiche" aria-label="Fiche de ${esc(f.nom)}">${ic.ed}</button></span>
-      </div></article>`}).join('')+(L.length>120?`<p class="note">${L.length-120} autres : utilise la recherche.</p>`:''):`<div class="empty" style="grid-column:1/-1">${crmS==='todo'&&!q?'Rien à faire pour l\'instant 👍':'Aucun fournisseur ici.'}</div>`;
+      </div></article>`}).join('')+(L.length>9?`<button type="button" class="btn" id="crmMore" style="grid-column:1/-1;justify-self:center">${crmAll?'Réduire':'Voir les '+(L.length-9)+' autres'}</button>`:''):`<div class="empty" style="grid-column:1/-1">${crmS==='todo'&&!q?'Rien à faire pour l\'instant 👍':'Aucun fournisseur ici.'}</div>`;
+  {const mb=$('#crmMore');if(mb)mb.onclick=()=>{crmAll=!crmAll;drawCRM();if(!crmAll)$('#crmS').scrollIntoView({block:'nearest'})}}
   $('#crmL').querySelectorAll('.cc').forEach(c=>{const f=F.find(x=>x.id===c.dataset.id);if(!f)return;
     c.querySelector('.cr').onclick=()=>openX(f);
     c.querySelector('.ef').onclick=()=>openF(f.id);
     c.querySelector('.cs').onchange=e=>{const v=e.target.value;const o={...setSt(f,dY,v),hist:[...(f.hist||[]),{d:today(),s:'Statut '+dY+' : '+STATUTS[v].l}].slice(-60)};put('fournisseurs',o);toast(f.nom+' : '+STATUTS[v].l+' ('+dY+')',()=>put('fournisseurs',f))}})}
-$('#crmQ').oninput=e=>{crmQ=e.target.value.trim();drawCRM()};
+$('#crmQ').oninput=e=>{crmQ=e.target.value.trim();crmAll=false;drawCRM()};
 $('#crmNew').onclick=()=>openF(null);
 let xF=null;
 function openX(f){xF=f;const fm=$('#fX');fm.reset();$('#dXt').textContent=f.nom;

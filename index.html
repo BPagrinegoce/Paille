@@ -569,8 +569,8 @@ const prevY=()=>String(+(SY||camp(today()))-1);
 function sYears(){const s=new Set([ST0,camp(today())]);F.forEach(f=>Object.keys(f.stY||{}).forEach(y=>s.add(y)));return [...s].sort().reverse()}
 function sYearSel(){if(!SY)SY=dY||camp(today());const h=sYears().map(y=>`<option value="${y}" ${y===SY?'selected':''}>Statuts ${y}</option>`).join('');
   document.querySelectorAll('.sYear').forEach(el=>{el.innerHTML=h;el.onchange=e=>{SY=dY=e.target.value;render()}})}
-/* fournisseur = a été « Paille achetée » (vert) au moins une saison, ou a un achat validé ; sinon prospect */
-const isFour=f=>[f.statut,...Object.values(f.stY||{})].some(s=>(ALIAS[s]||s)==='vertf')||A.some(a=>a.fid===f.id&&(a.statut==='s'||a.statut==='v'));
+/* fournisseur = a un achat confirmé (contrat signé ou validé) sur la saison choisie ; sinon prospect */
+const isFour=f=>{const y=String(dY||camp(today()));return A.some(a=>a.fid===f.id&&(a.statut==='s'||a.statut==='v')&&camp(a.date)===y)};
 const stMatch=(f,set)=>!set.size||set.has(stOf(f));
 function stChips(el,set,cb){const n={};F.forEach(f=>{const k=stOf(f);n[k]=(n[k]||0)+1});
   el.innerHTML=Object.entries(STATUTS).filter(([k])=>n[k]).map(([k,v])=>`<button class="chip" aria-pressed="${set.has(k)}" data-s="${k}"><span class="dot" style="background:${v.c}"></span>${esc(v.l)} · ${n[k]}</button>`).join('');

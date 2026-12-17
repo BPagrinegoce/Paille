@@ -4,7 +4,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Paille', {
+  e.waitUntil(self.registration.showNotification(d.title || 'BP Agrinégoce', {
     body: d.body || '', icon: 'icon.png', badge: 'favicon.png', tag: d.tag || 'paille',
     data: { url: new URL(d.url || './#tableau', self.registration.scope).href }
   }));

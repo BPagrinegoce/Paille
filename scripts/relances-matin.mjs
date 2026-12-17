@@ -60,7 +60,8 @@ const names = L.slice(0, 6).map(f => { const n = dd(f.relance); return f.nom + (
 const body = L.length
   ? names.join(', ') + (L.length > 6 ? ` et ${L.length - 6} autres` : '') + (enCours ? ` · ${enCours} achat${enCours > 1 ? 's' : ''} en cours` : '')
   : 'Test : rien à relancer aujourd’hui.';
-const payload = JSON.stringify({ title: L.length ? `${L.length} relance${L.length > 1 ? 's' : ''} aujourd’hui` : 'Notifications Paille', body, url: './#tableau', tag: 'relances-' + today });
+const head = L.length ? `${L.length} relance${L.length > 1 ? 's' : ''} aujourd’hui : ` : '';
+const payload = JSON.stringify({ title: 'BP Agrinégoce', body: head + body, url: './#tableau', tag: 'relances-' + today });
 
 const ok = new Set(prof.filter(x => x.admin || (x.rubriques || []).includes('paille')).map(x => x.user_id));
 let n = 0;

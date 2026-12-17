@@ -60,6 +60,7 @@ nav a.back{color:var(--olivel)}
 </style>
 <style>
 #login[hidden],[hidden]{display:none!important}
+body:not(.isadm) .admonly{display:none!important}
 #login{position:fixed;inset:0;z-index:5000;background:var(--green);display:grid;place-items:center;padding:16px}
 #login form{background:var(--card);color:var(--ink);border-radius:14px;padding:24px;width:min(380px,100%);display:flex;flex-direction:column;gap:12px}
 #login h2{font-size:30px;color:light-dark(var(--green),#eef1e4)}#login label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
@@ -263,6 +264,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
   <div class="bar"><h2>Fournisseurs</h2>
     <select class="sYear" style="max-width:200px" aria-label="Saison des statuts"></select>
     <input id="fq" type="search" placeholder="Rechercher (nom, commune, type…)" style="max-width:320px">
+    <button class="btn admonly" id="xlF">Exporter en Excel</button>
     <button class="btn p" id="addF">+ Fournisseur</button>
   </div>
   <div class="scroll"><table class="stack tbl" id="tF"></table></div>
@@ -287,7 +289,7 @@ a.edb{text-decoration:none}.tbl td.ed+td.ed{padding-inline-start:0}
   <div class="bar"><h2>Achats</h2>
     <select id="aYear" style="max-width:200px" aria-label="Saison"></select>
     <select id="aSort" style="max-width:240px" aria-label="Trier les achats"><option value="c">Trier par date de création</option><option value="v">Trier par date de validation</option><option value="n">Trier par nom</option></select>
-    <button class="btn" id="csvA">Exporter en Excel</button>
+    <button class="btn admonly" id="csvA">Exporter en Excel</button>
     <button class="btn p" id="addA">+ Achat</button>
   </div>
   <div class="scroll"><table class="stack tbl" id="tA"></table></div>
@@ -311,6 +313,7 @@ a.edb{text-decoration:none}.tbl td.ed+td.ed{padding-inline-start:0}
   <div class="bar"><h2>Parcelles</h2>
     <select id="pYear" style="max-width:170px" aria-label="Saison"></select>
     <select id="pFo" style="max-width:260px" aria-label="Fournisseur"></select>
+    <button class="btn admonly" id="xlP">Exporter en Excel</button>
     <button class="btn p" id="addP">+ Parcelle</button>
   </div>
   <div class="chips" id="pSt" style="margin:-4px 0 10px" aria-label="Filtrer par statut"></div>
@@ -852,7 +855,7 @@ function buildWS(X,L){
   ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:11}},{s:{r:1,c:0},e:{r:1,c:11}}];
   return ws}
 const loadXLSX=()=>window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';s.onload=()=>ok(window.XLSX);s.onerror=ko;document.head.append(s)});
-$('#csvA').onclick=async()=>{const nm=id=>(F.find(f=>f.id===id)||{}).nom||'';
+$('#csvA').onclick=async()=>{if(!document.body.classList.contains('isadm'))return;const nm=id=>(F.find(f=>f.id===id)||{}).nom||'';
   const L=A.filter(a=>S.year==='tout'||camp(a.date)===S.year).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const n=v=>{const x=num(v);return v===''||v==null?'':x};
   const rows=[['Saison','Date','Fournisseur','Type','Surface (ha)','Tonnage (t)','Prix (€/t)','Total (€)','Acompte 30 % (€)','Statut','Date de validation','Notes'],...L.map(a=>{const t=num(a.t)*num(a.prix);return [Number(camp(a.date))||'',fmtD(a.date),nm(a.fid),a.type||'',n(a.ha),n(a.t),n(a.prix),t?+t.toFixed(2):'',a.acv===false?'':t?+(t*.3).toFixed(2):'',ST[a.statut]||ST.a,fmtD(a.valid),a.notes||'']})];
@@ -860,6 +863,41 @@ $('#csvA').onclick=async()=>{const nm=id=>(F.find(f=>f.id===id)||{}).nom||'';
     const ws=buildWS(X,L);const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Achats');
     X.writeFile(wb,'Achats paille '+(S.year==='tout'?'toutes saisons':'saison '+S.year)+'.xlsx',{cellStyles:true});toast('Fichier Excel téléchargé')
   }catch(e){toast('Export Excel impossible')}};
+/* tableau Excel mis en page, générique : H = [[titre, largeur, format?]], R = lignes de [valeur, style?] */
+function xlSheet(X,titre,sous,H,R){const G='073732',W='FFFFFF',enc=(r,c)=>X.utils.encode_cell({r,c}),n=H.length;
+  const bd={style:'thin',color:{rgb:'D5DBC6'}},B={top:bd,bottom:bd,left:bd,right:bd},ws={};
+  const ser=v=>{const[y,m,d]=v.split('-').map(Number);return (Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5};
+  ws[enc(0,0)]={t:'s',v:titre,s:{font:{bold:true,sz:18,color:{rgb:G}},alignment:{vertical:'center'}}};
+  ws[enc(1,0)]={t:'s',v:sous,s:{font:{italic:true,sz:10,color:{rgb:'6B7564'}}}};
+  H.forEach(([h,w,z],c)=>{ws[enc(3,c)]={t:'s',v:h,s:{font:{bold:true,color:{rgb:W}},fill:{fgColor:{rgb:G}},alignment:{horizontal:z&&z!=='d'?'right':'left',vertical:'center',wrapText:true},border:B}}});
+  R.forEach((row,i)=>{const zebra=i%2?{fill:{fgColor:{rgb:'F6F7F1'}}}:{};
+    row.forEach((x,c)=>{const[v,st]=Array.isArray(x)?x:[x];const z=H[c][2];let cell;
+      if(v===''||v==null)cell={t:'s',v:''};
+      else if(z==='d'&&/^\d{4}-\d\d-\d\d$/.test(v))cell={t:'n',v:ser(v),z:'dd/mm/yyyy'};
+      else if(z&&z!=='d'&&isFinite(num(v))&&String(v).trim()!=='')cell={t:'n',v:num(v),z};
+      else cell={t:'s',v:String(v)};
+      cell.s={...zebra,border:B,alignment:{vertical:'center',horizontal:cell.t==='n'?'right':'left',wrapText:c===n-1},...(cell.z?{numFmt:cell.z}:{}),...(st||{})};
+      ws[enc(4+i,c)]=cell})});
+  const last=3+Math.max(R.length,1);
+  ws['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:last,c:n-1}});
+  if(R.length)ws['!autofilter']={ref:'A4:'+X.utils.encode_cell({r:last,c:n-1})};
+  ws['!cols']=H.map(([,w])=>({wch:w}));ws['!rows']=[{hpt:30},{hpt:16},{hpt:8},{hpt:32}];
+  ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:n-1}},{s:{r:1,c:0},e:{r:1,c:n-1}}];
+  ws['!freeze']={xSplit:1,ySplit:4};return ws}
+async function xlSave(nom,feuille,ws){try{const X=await loadXLSX();const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws(X),feuille);X.writeFile(wb,nom,{cellStyles:true});toast('Fichier Excel téléchargé')}catch(e){toast('Export Excel impossible')}}
+const fillOf=hex=>({fill:{fgColor:{rgb:hex.replace('#','')+''}},font:{bold:true,color:{rgb:'1F1A10'}}});
+$('#xlF').onclick=()=>{if(!document.body.classList.contains('isadm'))return;const y=String(SY||camp(today())),py=String(+y-1);
+  const L=F.slice().sort((a,b)=>a.nom.localeCompare(b.nom));
+  const note=f=>{const h=(f.hist||[]).filter(h=>h.t).slice(-1)[0];return h?fmtD(h.d)+' · '+h.t:''};
+  const H=[['Nom',30],['Type',13],['Statut '+y,20],['Statut '+py,20],['Téléphone',16],['E-mail',26],['Adresse',26],['Code postal',10],['Commune',18],['Types de paille',16],['Surface (ha)',11,'#,##0.00'],['Tonnage (t)',11,'#,##0.0'],['t/ha',8,'0.00'],['Dernier contact',13,'d'],['Prochaine relance',13,'d'],['Dernière note',34],['Notes',40]];
+  const R=L.map(f=>{const s=stY(f,y),s0=stY(f,py);return [[f.nom,{font:{bold:true}}],isFour(f)?'Fournisseur':'Prospect',[STATUTS[s].l,fillOf(STATUTS[s].c+'')],STATUTS[s0].l,f.tel,f.email,f.adresse,f.cp,f.commune,f.types,f.ha,f.tonnes,f.tha,f.contact,f.relance,note(f),f.notes]});
+  xlSave('Fournisseurs paille saison '+y+'.xlsx','Fournisseurs',X=>xlSheet(X,'Fournisseurs de paille · saison '+y,'BP Agri Négoce · export du '+fmtD(today())+' · '+L.length+' contacts',H,R))};
+$('#xlP').onclick=()=>{if(!document.body.classList.contains('isadm'))return;const nm=id=>(F.find(f=>f.id===id)||{}).nom||'';
+  const L=P.filter(p=>(!pY||pY==='tout'||String(p.saison)===String(pY))&&(!pFid||p.fid===pFid)).sort((a,b)=>String(b.saison).localeCompare(String(a.saison))||nm(a.fid).localeCompare(nm(b.fid))||String(a.nom||'').localeCompare(String(b.nom||'')));
+  const H=[['Saison',8],['Fournisseur',28],['Parcelle',22],['Culture',10],['Surface (ha)',11,'#,##0.00'],['Statut',14],['Bottes pressées',10,'#,##0'],['Bottes bargées',10,'#,##0'],['Bottes ramassées',10,'#,##0'],['Bottes cassées',10,'#,##0'],['Tonnage (t)',11,'#,##0.0'],['Notes',36]];
+  const R=L.map(p=>{const k=stP(p);return [p.saison,[nm(p.fid),{font:{bold:true}}],p.nom,p.type,p.ha,[PS[k].l,fillOf(PS[k].c)],p.bottes,p.bBarg,p.bRam,(num(p.cBarg)+num(p.cRam))||'',p.t,p.notes]});
+  const lab=pY&&pY!=='tout'?'saison '+pY:'toutes saisons';
+  xlSave('Parcelles '+lab+'.xlsx','Parcelles',X=>xlSheet(X,'Parcelles · '+lab+(pFid?' · '+nm(pFid):''),'BP Agri Négoce · export du '+fmtD(today())+' · '+L.length+' parcelle'+(L.length>1?'s':''),H,R))};
 const oldCsv=async()=>{const nm=id=>(F.find(f=>f.id===id)||{}).nom||'';
   const rows=[['Date','Fournisseur','Type','Surface ha','Tonnage','Prix €/t','Total €','Acompte 30 % €','Statut','Notes'],...A.filter(a=>S.year==='tout'||camp(a.date)===S.year).map(a=>[a.date,nm(a.fid),a.type,a.ha,a.t,a.prix,(num(a.t)*num(a.prix)).toFixed(2),a.acv===false?'0':(num(a.t)*num(a.prix)*.3).toFixed(2),ST[a.statut]||'',a.notes])];
   const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
@@ -1449,7 +1487,7 @@ async function loadMe(){try{const{data:{user}}=await sb.auth.getUser();ME.id=use
     if(error){ME.rubriques=['saison','paille'];ME.admin=false;console.warn('profils',error.message)}
     else if(data){ME.admin=!!data.admin;ME.rubriques=data.rubriques||[];ME.nom=data.nom||''}else ME.rubriques=[]}
   catch(e){ME.rubriques=['saison','paille']}
-  ME.ok=true}
+  ME.ok=true;document.body.classList.toggle('isadm',!!ME.admin)}
 async function start(){db=mkDb();$('#logout').hidden=false;setSync('Connexion…');
   const first=!location.hash||location.hash==='#accueil';
   await loadMe();
@@ -1462,7 +1500,7 @@ async function start(){db=mkDb();$('#logout').hidden=false;setSync('Connexion…
   if(want.has('compost_tiers'))db.collection('compost_tiers').onSnapshot(s=>{CT=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_tiers')},e=>setSync('Compost : lance rubriques.sql dans Supabase'));
   if(want.has('compost_mvts'))db.collection('compost_mvts').onSnapshot(s=>{CM=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_mvts')},e=>{});
   const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=RUB[L[0]].v[0];else route()}
-if(!sb){local=true;loadLocal();cLoadLocal();render();cRender();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
+if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();render();cRender();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
 else{
   /* on reste connecté tant qu'on utilise l'appli ; après 7 jours sans l'ouvrir, il faut se reconnecter */
   const IDLE=7*864e5,LA='bp-derniere-activite';

@@ -237,7 +237,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
 
 <section class="view" id="v-tableau">
   <div class="bar"><h2>Tableau de bord</h2><select id="dYear" style="max-width:200px" aria-label="Saison"></select></div>
-  <div class="crm-top"><h3 style="font-size:26px;margin-right:auto;color:light-dark(var(--green),#eef1e4)">Suivi des fournisseurs</h3><input type="search" id="crmQ" placeholder="Chercher un nom, une commune…" aria-label="Chercher un fournisseur"><button class="btn s" type="button" id="crmNew">+ Fournisseur</button></div>
+  <div class="crm-top"><h3 style="font-size:26px;margin-right:auto;color:light-dark(var(--green),#eef1e4)">Suivi des fournisseurs</h3><input type="search" id="crmQ" placeholder="Chercher un nom, une commune…" aria-label="Chercher un fournisseur"><button class="btn s" type="button" id="pushB" hidden>Notifications</button><button class="btn s" type="button" id="crmNew">+ Fournisseur</button></div>
   <div class="chips" id="crmK" style="margin-bottom:8px" aria-label="Fournisseurs ou prospects"></div>
   <div class="stg" id="crmS" aria-label="Étapes"></div>
   <div class="cards" id="crmL"></div>
@@ -1203,6 +1203,32 @@ function drawCRM(){const nF=F.filter(isFour).length;
 {let w=matchMedia('(max-width:600px)');w.addEventListener('change',()=>drawCRM())}
 $('#crmQ').oninput=e=>{crmQ=e.target.value.trim();crmAll=false;drawCRM()};
 $('#crmNew').onclick=()=>openF(null);
+/* ---------- notifications du matin (8 h) ---------- */
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let swReg=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;pushUI()}).catch(e=>console.warn('sw',e));
+async function pushSub(){if(!swReg)return null;try{return await swReg.pushManager.getSubscription()}catch(e){return null}}
+async function pushUI(){const b=$('#pushB');if(!b)return;if(!sb){b.hidden=true;return}b.hidden=false;
+  const on=pushOK()&&Notification.permission==='granted'&&!!(await pushSub());
+  b.textContent=on?'🔔 Relances à 8 h : activées':'🔕 Activer les relances à 8 h';b.setAttribute('aria-pressed',on)}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+$('#pushB').onclick=async()=>{
+  if(!pushOK()){toast(isIOS&&!standalone?'Sur iPhone : Safari > Partager > « Sur l\'écran d\'accueil », puis ouvre l\'appli depuis l\'icône et réessaie.':'Ce navigateur ne gère pas les notifications.');return}
+  const cur=await pushSub();
+  if(cur&&Notification.permission==='granted'){await sb.from('push_abonnements').delete().eq('endpoint',cur.endpoint);await cur.unsubscribe().catch(()=>{});toast('Notifications désactivées sur ce téléphone');pushUI();return}
+  const{data:key,error}=await sb.rpc('vapid_public');
+  if(error){toast(/vapid_public|function|schema cache/i.test(error.message)?'Il manque un réglage : lance le fichier push.sql dans Supabase (SQL Editor).':'Erreur : '+error.message);return}
+  if(!key){toast('Pas encore prêt : lance une fois l\'action « Relances du matin » sur GitHub (voir LISEZMOI).');return}
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){toast('Notifications refusées. Pour les réactiver : Réglages du téléphone > Notifications > Paille.');return}
+  try{const reg=swReg||await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
+    const{error:e2}=await sb.from('push_abonnements').upsert({endpoint:sub.endpoint,sub:sub.toJSON()});
+    if(e2)throw e2;toast('C\'est bon : tu recevras tes relances chaque matin à 8 h');
+  }catch(e){toast('Activation impossible : '+(e.message||e))}
+  pushUI()};
 let xF=null;
 function openX(f){xF=f;const fm=$('#fX');fm.reset();$('#dXt').textContent=f.nom;
   $('#dXs').textContent=['Statut '+dY+' : '+STATUTS[stY(f,dY)].l,'dernier contact '+ago(f.contact)].join(' · ');
@@ -1503,7 +1529,7 @@ async function loadMe(){try{const{data:{user}}=await sb.auth.getUser();ME.id=use
     else if(data){ME.admin=!!data.admin;ME.rubriques=data.rubriques||[];ME.nom=data.nom||''}else ME.rubriques=[]}
   catch(e){ME.rubriques=['saison','paille']}
   ME.ok=true;document.body.classList.toggle('isadm',!!ME.admin)}
-async function start(){db=mkDb();$('#logout').hidden=false;setSync('Connexion…');
+async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);setSync('Connexion…');
   const first=!location.hash||location.hash==='#accueil';
   await loadMe();
   if(ME.tmp)askPw();

@@ -94,3 +94,13 @@ Pour que le bouton « Supprimer » de l’écran Comptes marche, colle une fois 
 
 ## Exporter des tableaux lisibles
 Colle une fois `vues-lisibles.sql` dans Supabase > SQL Editor > Run. Ensuite Table Editor > export_fournisseurs / export_achats / export_parcelles > Export > Export to CSV.
+
+## Notifications des relances à 8 h
+1. Supabase > SQL Editor > New query : colle `push.sql`, puis « Run ».
+2. Supabase > Project Settings > API Keys : copie la clé **secrète** (`sb_secret_…`, ou l'ancienne « service_role »).
+   GitHub > ce dépôt > Settings > Secrets and variables > Actions > New repository secret :
+   nom `SUPABASE_SERVICE_ROLE_KEY`, valeur = la clé copiée. Ne la colle jamais ailleurs (ni dans un fichier, ni dans un message).
+3. GitHub > Actions > « Relances du matin » > Run workflow (mode `test`) : crée les clés de notification.
+4. Sur l'iPhone : ouvre l'appli depuis son icône sur l'écran d'accueil > Tableau de bord > « Activer les relances à 8 h ».
+5. Relance l'action en mode `test` : une notification d'essai arrive tout de suite.
+Ensuite c'est automatique, chaque matin à 8 h (heure de Paris), seulement s'il y a des relances du jour ou en retard.

@@ -1,0 +1,26 @@
+# Envoie à 8 h (heure de Paris) la notification des relances du jour.
+# Deux horaires (été / hiver) : le script attend 8 h pile et n'envoie qu'une fois par matin.
+name: Relances du matin
+on:
+  schedule:
+    - cron: "48 5 * * *"
+    - cron: "48 6 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = envoyer tout de suite une notification d'essai"
+        default: "test"
+jobs:
+  envoi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --no-package-lock web-push@3
+      - run: node scripts/relances-matin.mjs
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MODE: ${{ github.event.inputs.mode || 'auto' }}

@@ -140,6 +140,34 @@ textarea{min-height:110px;resize:vertical}
 .br .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.br .v{font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}
 .rl{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.rl:last-child{border:0}
 @media(max-width:860px){.dg{grid-template-columns:minmax(0,1fr)}}
+.crm-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.crm-top input{max-width:260px}
+.stg{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.stg .chip{flex:none;display:flex;align-items:center;gap:2px}.stg .chip b{font-weight:700;margin-left:4px}
+.stg .chip.todo{border-color:var(--red);font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;margin-bottom:22px}
+.cc{background:var(--card);border:1.5px solid var(--line);border-left:7px solid var(--c,#B1B1B1);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.cc h4{margin:0;font:700 21px/1.1 "Barlow Condensed",sans-serif;display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.cc h4 a{color:inherit;text-decoration:none}
+.cc .why{font-size:14px;font-weight:600;color:light-dark(#a3401a,#f5a77a)}
+.cc .why.ok{color:var(--mute);font-weight:500}
+.cc .mt{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 12px}
+.cc .mt .late{color:light-dark(#a3401a,#f5a77a);font-weight:700}
+.cc .ln{font-size:14px;font-style:italic;border-left:3px solid var(--line);padding-left:8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cc .cact{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:2px}
+.cc .cact select{flex:1 1 100px;width:auto;min-height:40px;padding:4px 8px;font-size:14px}
+.cc .cact .btn{min-height:40px}
+.cc .cact .go{margin-left:auto;display:flex;gap:4px}
+.cc .cact .go a,.cc .cact .go button{min-width:40px;min-height:40px;display:inline-grid;place-items:center;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:inherit;text-decoration:none}
+.bdg{font:600 13px/1 Barlow,sans-serif;white-space:nowrap;padding:5px 8px;border-radius:99px;background:light-dark(#eef1e4,#1b302b)}
+.xres{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:0;margin:0}.xres legend{font-weight:600;margin-bottom:6px;padding:0}
+.xres label{display:block}.xres input{position:absolute;opacity:0;width:1px;height:1px}
+.xres span{display:inline-flex;align-items:center;min-height:40px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-size:15px;cursor:pointer}
+.xres input:checked+span{background:var(--olive);border-color:var(--olive);color:#fff}
+.xres input:focus-visible+span{outline:3px solid var(--red)}
+.qd{display:flex;flex-wrap:wrap;gap:6px}
+.hist{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto;font-size:14px}.hist li{padding:5px 0;border-bottom:1px solid var(--line)}.hist b{font-weight:600}
+details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif;color:light-dark(var(--green),#eef1e4);padding:6px 0;margin-bottom:10px}
 .casse{background:light-dark(#fde6d6,#3d1f10);border:2.5px solid #E87539;border-radius:12px;padding:14px 18px;margin-bottom:16px}
 .casse h3{font-size:26px;color:light-dark(#a3401a,#f5a77a);margin-bottom:6px}
 .casse .rl{border-color:light-dark(#f2c3a3,#5e3320)}.casse strong{font-size:18px}
@@ -208,13 +236,16 @@ textarea{min-height:110px;resize:vertical}
 
 <section class="view" id="v-tableau">
   <div class="bar"><h2>Tableau de bord</h2><select id="dYear" style="max-width:200px" aria-label="Saison"></select></div>
+  <div class="crm-top"><h3 style="font-size:26px;margin-right:auto;color:light-dark(var(--green),#eef1e4)">Suivi des fournisseurs</h3><input type="search" id="crmQ" placeholder="Chercher un nom, une commune…" aria-label="Chercher un fournisseur"><button class="btn s" type="button" id="crmNew">+ Fournisseur</button></div>
+  <div class="stg" id="crmS" aria-label="Étapes"></div>
+  <div class="cards" id="crmL"></div>
+  <details class="stats" open><summary>Chiffres de la saison</summary>
   <div class="dk" id="dK"></div>
   <div class="dg">
     <div class="pn"><h3>Tonnage par fournisseur</h3><div id="dTop"></div></div>
     <div class="pn"><h3>Avancement des achats</h3><div id="dSt"></div><h3 style="margin-top:18px">Par type de paille</h3><div id="dTy"></div></div>
-    <div class="pn"><h3>Fournisseurs</h3><div id="dFo"></div></div>
-    <div class="pn"><h3>À relancer</h3><p class="note" style="margin:-4px 0 6px">Achats en cours, puis fournisseurs « peut-être » jamais contactés ou contactés il y a plus de 30 jours.</p><div id="dR"></div></div>
   </div>
+  </details>
 </section>
 
 <section class="view" id="v-carte">
@@ -348,6 +379,8 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label>Tonnage moyen (t/ha)<input name="tha" type="number" step="0.01" min="0"></label>
   <p class="w note" id="haNote" style="margin:-4px 0 0"></p>
   <label>Dernier contact<input name="contact" type="date"></label>
+  <label>Prochaine relance<input name="relance" type="date"></label>
+  <div class="w" id="fHistW" hidden><p style="margin:0 0 4px;font-weight:600">Historique</p><ul class="hist" id="fHist"></ul></div>
   <label class="w">Notes<textarea name="notes" style="min-height:70px"></textarea></label>
   <div class="w note" id="geoNote"></div>
   <div class="act">
@@ -359,6 +392,23 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   </div>
 </form></dialog>
 <datalist id="typesList"></datalist>
+
+<dialog id="dX" style="width:min(460px,94vw)"><form method="dialog" id="fX">
+  <h3 id="dXt" style="font-size:24px">Compte-rendu</h3>
+  <p class="w note" id="dXs" style="margin:-4px 0 0"></p>
+  <fieldset class="w xres"><legend>Résultat</legend>
+    <label><input type="radio" name="res" value="keep" checked><span>Rien de nouveau</span></label>
+    <label><input type="radio" name="res" value="nrp"><span>Pas répondu</span></label>
+    <label><input type="radio" name="res" value="jaune"><span>Peut-être</span></label>
+    <label><input type="radio" name="res" value="accord"><span>D'accord · créer l'achat</span></label>
+    <label><input type="radio" name="res" value="marron"><span>Prospectus laissé</span></label>
+    <label><input type="radio" name="res" value="orange"><span>Pas intéressé</span></label>
+  </fieldset>
+  <label class="w">Note<textarea name="note" style="min-height:70px" placeholder="Ce qu'il a dit, surface, prix, quand rappeler…"></textarea></label>
+  <label class="w">Prochaine relance<input type="date" name="rel"></label>
+  <div class="w qd" id="xQd"><button type="button" class="chip" data-d="2">Dans 2 jours</button><button type="button" class="chip" data-d="7">1 semaine</button><button type="button" class="chip" data-d="14">2 semaines</button><button type="button" class="chip" data-d="30">1 mois</button><button type="button" class="chip" data-d="0">Pas de relance</button></div>
+  <div class="act"><button type="button" class="btn" id="cancelX">Annuler</button><button class="btn p">Enregistrer</button></div>
+</form></dialog>
 
 <dialog id="dRp" style="width:min(360px,92vw)"><form method="dialog" id="fRp">
   <h3 style="font-size:24px">Botte repassée</h3>
@@ -663,7 +713,8 @@ $('#fq').oninput=e=>{S.q=e.target.value;drawF()};
 function openF(id){
   const f=F.find(x=>x.id===id)||{};S.editF=id;
   const fm=$('#fF');fm.reset();fm._ll=null;
-  for(const k of ['nom','tel','email','adresse','commune','cp','types','dispo','prix','ha','tonnes','tha','contact','notes'])if(fm[k])fm[k].value=f[k]??'';
+  for(const k of ['nom','tel','email','adresse','commune','cp','types','dispo','prix','ha','tonnes','tha','contact','relance','notes'])if(fm[k])fm[k].value=f[k]??'';
+  {const H=(f.hist||[]).slice().reverse();$('#fHistW').hidden=!H.length;$('#fHist').innerHTML=H.map(h=>`<li><b>${esc(fmtD(h.d))}</b>${h.s?' · '+esc(h.s):''}${h.t?'<br>'+esc(h.t):''}</li>`).join('')}
   fm.statut.value=id?stOf(f):'bleu';$('#fStY').textContent=SY+(id?' (en '+prevY()+' : '+STATUTS[stY(f,prevY())].l+')':'');
   {const auto=!!(id&&P.some(p=>p.fid===id));for(const k of ['ha','tonnes','tha'])fm[k].readOnly=auto;
     $('#haNote').textContent=auto?'Surface, tonnage et moyenne calculés automatiquement depuis ses parcelles de la saison '+(f.haSaison||'')+' (onglet Parcelles).':''}
@@ -677,8 +728,9 @@ $('#cancelF').onclick=()=>$('#dF').close();
 $('#fF').onsubmit=async e=>{
   e.preventDefault();const fm=e.target;const old=F.find(x=>x.id===S.editF);
   const o={...(old||{}),id:S.editF||uid()};
-  for(const k of ['nom','tel','email','adresse','commune','cp','types','dispo','prix','ha','tonnes','tha','contact','notes'])o[k]=String(fm[k].value).trim();
+  for(const k of ['nom','tel','email','adresse','commune','cp','types','dispo','prix','ha','tonnes','tha','contact','relance','notes'])o[k]=String(fm[k].value).trim();
   o.stY={...(old&&old.stY||{}),[SY]:fm.statut.value};if(SY===ST0)o.statut=fm.statut.value;
+  if(old&&stOf(old)!==fm.statut.value)o.hist=[...(old.hist||[]),{d:today(),s:'Statut '+SY+' : '+STATUTS[fm.statut.value].l}].slice(-60);
   if(!o.nom)return;
   const moved=!old||old.commune!==o.commune||old.cp!==o.cp;
   const ll=llPick(fm,o);
@@ -935,7 +987,7 @@ const fNom=id=>(F.find(f=>f.id===id)||{}).nom||'(supprimé)';
 const HD={
   parcelles:{q:'la parcelle',L:{fid:'Fournisseur',nom:'Nom',saison:'Saison',type:'Culture',statut:'Statut',ha:'Surface (ha)',bottes:'Bottes pressées',bBarg:'Bottes bargées',bRam:'Bottes ramassées',cBarg:'Cassées au bargage',cRam:'Cassées au ramassage',cRep:'Cassées repassées',cPerdue:'Cassées perdues',cLieu:'Lieu des cassées',rChamp:'Repassées au champ',rPresse:'Repassées à la presse',t:'Tonnage (t)',notes:'Notes'},
     v:{fid:fNom,statut:v=>(PS[v]||{}).l||v},geo:['lat','lon','poly']},
-  fournisseurs:{q:'le fournisseur',L:{nom:'Nom',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',statut:'Statut',types:'Types de paille',dispo:'Dispo estimée (t)',prix:'Prix demandé (€/t)',ha:'Surface (ha)',tonnes:'Tonnage (t)',tha:'Tonnage moyen (t/ha)',contact:'Dernier contact',notes:'Notes'},
+  fournisseurs:{q:'le fournisseur',L:{nom:'Nom',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',statut:'Statut',types:'Types de paille',dispo:'Dispo estimée (t)',prix:'Prix demandé (€/t)',ha:'Surface (ha)',tonnes:'Tonnage (t)',tha:'Tonnage moyen (t/ha)',contact:'Dernier contact',relance:'Prochaine relance',notes:'Notes'},
     v:{statut:v=>(STATUTS[v]||{}).l||v,contact:v=>fmtD(v)},geo:['lat','lon'],
     x:(a,b)=>{const o=[];for(const y of new Set([...Object.keys(a.stY||{}),...Object.keys(b.stY||{})].sort())){const u=(a.stY||{})[y],w=(b.stY||{})[y];if(u!==w)o.push(`<li><strong>Statut ${esc(y)}</strong> : ${esc(u?(STATUTS[u]||{}).l||u:'—')} → ${esc(w?(STATUTS[w]||{}).l||w:'—')}</li>`)}return o}},
   achats:{q:'l\'achat',L:{fid:'Fournisseur',date:'Date',type:'Type de paille',ha:'Surface (ha)',t:'Tonnage (t)',prix:'Prix (€/t)',statut:'Statut',acv:'Acompte',notes:'Notes'},
@@ -1023,15 +1075,81 @@ function drawD(){
   $('#dSt').innerHTML=Object.entries(ST).map(([k,l])=>{const x=L.filter(a=>(a.statut||'a')===k);return `<div class="rl"><span><span class="dot" style="background:${SCol[k]}"></span>${esc(l)}</span><strong>${x.length} · ${fr(sum(x,a=>num(a.t)),0)} t · ${eur(sum(x,a=>num(a.t)*num(a.prix)))}</strong></div>`}).join('');
   const byT={};L.forEach(a=>{const k=(a.type||'non précisé').toLowerCase();byT[k]=(byT[k]||0)+num(a.t)});
   bars($('#dTy'),Object.entries(byT).sort((a,b)=>b[1]-a[1]),'t');
-  const cnt={};F.forEach(f=>{const k=stOf(f);cnt[k]=(cnt[k]||0)+1});
-  bars($('#dFo'),Object.entries(STATUTS).filter(([k])=>cnt[k]).map(([k,v])=>[v.l,cnt[k],v.c]),'');
   drawCasse();
-  const old=d=>!d||(Date.now()-new Date(d+'T12:00').getTime())>30*864e5;
-  const R=[...L.filter(a=>(a.statut||'a')==='a').map(a=>({f:F.find(f=>f.id===a.fid),w:'achat en cours · '+fr(num(a.t),1)+' t'})),
-    ...F.filter(f=>stOf(f)==='jaune'&&old(f.contact)).sort((a,b)=>(a.contact||'').localeCompare(b.contact||'')).map(f=>({f,w:f.contact?'contacté le '+fmtD(f.contact):'jamais contacté'}))].filter(r=>r.f).slice(0,10);
-  $('#dR').innerHTML=R.length?R.map(r=>`<div class="rl"><span><strong>${esc(r.f.nom)}</strong><br><small class="note">${esc(r.w)}${r.f.commune?' · '+esc(r.f.commune):''}</small></span><span>${telLinks(String(r.f.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0])}</span></div>`).join(''):'<p class="note">Personne à relancer.</p>';
+  drawCRM();
 }
 $('#dYear').onchange=e=>{dY=e.target.value;drawD()};
+
+/* ---------- CRM : suivi des fournisseurs ---------- */
+const STG={
+  todo:{l:'À faire',c:'#b23a1e'},
+  n1:{l:'Clients de l\'an dernier',c:'#74A255'},
+  bleu:{l:'Vu personne',c:'#3FA0D7'},
+  marron:{l:'Prospectus laissé',c:'#94776B'},
+  jaune:{l:'Peut-être',c:'#F8DA3F'},
+  nego:{l:'Achat en cours',c:'#8e5bb5'},
+  ok:{l:'Acheté cette saison',c:'#2f6b1f'},
+  orange:{l:'Pas intéressé',c:'#E87539'},
+  gris:{l:'Pas encore vus cette saison',c:'#B1B1B1'}};
+let crmS='todo',crmQ='';
+const setSt=(f,y,v)=>{y=String(y);const o={...f,stY:{...(f.stY||{}),[y]:v}};if(y===ST0)o.statut=v;return o};
+const dd=d=>d?Math.round((new Date(today()+'T12:00')-new Date(d+'T12:00'))/864e5):null;
+const ago=d=>{const n=dd(d);return n===null?'jamais':n<=0?"aujourd'hui":n===1?'hier':n<60?'il y a '+n+' j':'il y a '+Math.round(n/30)+' mois'};
+const addD=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function crmInfo(f){const Y=dY||camp(today());const AA=A.filter(a=>a.fid===f.id&&camp(a.date)===Y);const st=stY(f,Y),pv=stY(f,+Y-1);
+  const stage=st==='vertf'||AA.some(a=>a.statut==='s'||a.statut==='v')?'ok':AA.length?'nego':st==='gris'&&pv==='vertf'?'n1':st;
+  const thisSeason=f.contact&&camp(f.contact)===Y;const rl=f.relance?dd(f.relance):null;let why='',pr=9;
+  if(rl!==null&&rl>=0&&stage!=='ok'){why=rl===0?'Relance prévue aujourd\'hui':'Relance en retard de '+rl+' j';pr=rl>0?0:1}
+  else if(stage==='nego'){why='Achat en cours : à finaliser';pr=2}
+  else if(stage==='n1'&&!thisSeason){why='A vendu l\'an dernier, pas encore recontacté';pr=3}
+  else if(stage==='gris'&&pv==='jaune'&&!thisSeason){why='« Peut-être » l\'an dernier, pas encore recontacté';pr=5}
+  else if(stage==='jaune'&&rl===null&&(dd(f.contact)===null||dd(f.contact)>30)){why=f.contact?'Peut-être, sans nouvelles depuis '+dd(f.contact)+' j':'Peut-être, jamais rappelé';pr=4}
+  const t=AA.reduce((s,a)=>s+num(a.t),0),pot=num(f.ha)*(num(f.tha)||avgTha());
+  return {stage,why,pr,AA,t,pot,rl}}
+function drawCRM(){const I=new Map(F.map(f=>[f.id,crmInfo(f)]));const n={todo:0};
+  F.forEach(f=>{const i=I.get(f.id);n[i.stage]=(n[i.stage]||0)+1;if(i.why)n.todo++});
+  const pt=k=>{const L=F.filter(f=>I.get(f.id).stage===k);return L.reduce((s,f)=>s+(k==='ok'||k==='nego'?I.get(f.id).t:I.get(f.id).pot),0)};
+  $('#crmS').innerHTML=Object.entries(STG).filter(([k])=>k==='todo'||n[k]).map(([k,v])=>{const t=k==='todo'?0:pt(k);return `<button type="button" class="chip${k==='todo'?' todo':''}" aria-pressed="${crmS===k}" data-k="${k}">${k==='todo'?'':`<span class="dot" style="background:${v.c}"></span>`}${esc(v.l)}<b>${n[k]||0}</b>${t?`<small class="note" style="margin-left:6px">${fr(t,0)} t</small>`:''}</button>`}).join('');
+  $('#crmS').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{crmS=b.dataset.k;drawCRM()});
+  const q=crmQ.toLowerCase();
+  let L=F.filter(f=>q?[f.nom,f.commune,f.cp,f.notes,f.tel].join(' ').toLowerCase().includes(q):crmS==='todo'?!!I.get(f.id).why:I.get(f.id).stage===crmS);
+  L.sort((a,b)=>{const x=I.get(a.id),y=I.get(b.id);return x.pr-y.pr||(x.rl??-1e9)-(y.rl??-1e9)&&-((x.rl??-1e9)-(y.rl??-1e9))||(a.contact||'').localeCompare(b.contact||'')||a.nom.localeCompare(b.nom)});
+  const opt=f=>Object.entries(STATUTS).map(([k,v])=>`<option value="${k}" ${stY(f,dY)===k?'selected':''}>${esc(v.l)}</option>`).join('');
+  const ic={tel:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/></svg>',
+    go:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg>',
+    ed:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'};
+  $('#crmL').innerHTML=L.length?L.slice(0,120).map(f=>{const i=I.get(f.id),g=STG[i.stage],tel=String(f.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0].trim(),td=tel?telFmt(tel):'',last=(f.hist||[]).filter(h=>h.t).slice(-1)[0],r=routeOf(f);
+    return `<article class="cc" style="--c:${g.c}" data-id="${esc(f.id)}">
+      <h4><span>${esc(f.nom)}</span><span class="bdg">${esc(g.l)}</span></h4>
+      ${i.why?`<div class="why">${esc(i.why)}</div>`:''}
+      <div class="mt"><span>${esc(f.commune||'Commune ?')}</span><span>Contact : ${esc(ago(f.contact))}</span>${f.relance&&i.stage!=='ok'?`<span class="${i.rl>0?'late':''}">Relance : ${esc(fmtD(f.relance))}</span>`:''}${i.t?`<span>${fr(i.t,0)} t achetées</span>`:i.pot?`<span>≈ ${fr(i.pot,0)} t possibles${f.ha?' ('+fr(num(f.ha),0)+' ha)':''}</span>`:''}</div>
+      ${last?`<div class="ln" title="${esc(last.t)}">${esc(fmtD(last.d))} · ${esc(last.t)}</div>`:''}
+      <div class="cact">
+        <button type="button" class="btn s p cr" style="min-height:40px">Compte-rendu</button>
+        <select class="cs" aria-label="Statut de ${esc(f.nom)}">${opt(f)}</select>
+        <span class="go">${td.replace(/\D/g,'').length>=9?`<a href="tel:${esc(td)}" title="Appeler" aria-label="Appeler ${esc(f.nom)}">${ic.tel}</a>`:''}${r?`<a href="${esc(r)}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(f.nom)}">${ic.go}</a>`:''}<button type="button" class="ef" title="Fiche" aria-label="Fiche de ${esc(f.nom)}">${ic.ed}</button></span>
+      </div></article>`}).join('')+(L.length>120?`<p class="note">${L.length-120} autres : utilise la recherche.</p>`:''):`<div class="empty" style="grid-column:1/-1">${crmS==='todo'&&!q?'Rien à faire pour l\'instant 👍':'Aucun fournisseur ici.'}</div>`;
+  $('#crmL').querySelectorAll('.cc').forEach(c=>{const f=F.find(x=>x.id===c.dataset.id);if(!f)return;
+    c.querySelector('.cr').onclick=()=>openX(f);
+    c.querySelector('.ef').onclick=()=>openF(f.id);
+    c.querySelector('.cs').onchange=e=>{const v=e.target.value;const o={...setSt(f,dY,v),hist:[...(f.hist||[]),{d:today(),s:'Statut '+dY+' : '+STATUTS[v].l}].slice(-60)};put('fournisseurs',o);toast(f.nom+' : '+STATUTS[v].l+' ('+dY+')',()=>put('fournisseurs',f))}})}
+$('#crmQ').oninput=e=>{crmQ=e.target.value.trim();drawCRM()};
+$('#crmNew').onclick=()=>openF(null);
+let xF=null;
+function openX(f){xF=f;const fm=$('#fX');fm.reset();$('#dXt').textContent=f.nom;
+  $('#dXs').textContent=['Statut '+dY+' : '+STATUTS[stY(f,dY)].l,'dernier contact '+ago(f.contact)].join(' · ');
+  fm.rel.value=f.relance&&dd(f.relance)<=0?'':'';$('#dX').showModal()}
+$('#xQd').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#fX').rel.value=+b.dataset.d?addD(+b.dataset.d):''});
+$('#fX').addEventListener('change',e=>{if(e.target.name!=='res')return;const fm=$('#fX');if(fm.rel.value)return;
+  const d={nrp:2,jaune:14,accord:0,marron:30,orange:0,keep:0}[e.target.value];if(d)fm.rel.value=addD(d)});
+$('#cancelX').onclick=()=>$('#dX').close();
+$('#fX').onsubmit=e=>{e.preventDefault();const f=xF;if(!f)return;const fm=e.target,res=fm.res.value,note=fm.note.value.trim();
+  let o={...f,contact:today(),relance:fm.rel.value||''};const cur=stY(f,dY);
+  let s='';if(res==='nrp')s='Pas répondu';else if(res==='accord'){s="D'accord";if(cur!=='jaune'&&cur!=='vertf')o=setSt(o,dY,'jaune')}
+  else if(STATUTS[res]&&res!==cur){o=setSt(o,dY,res);s='Statut '+dY+' : '+STATUTS[res].l}
+  if(note||s)o.hist=[...(f.hist||[]),{d:today(),s,t:note}].slice(-60);
+  $('#dX').close();put('fournisseurs',o);toast('Compte-rendu enregistré · '+f.nom,()=>put('fournisseurs',f));
+  if(res==='accord'){location.hash='achats';setTimeout(()=>openA(null,f.id),150)}};
 
 /* ---------- rendu global ---------- */
 function kpis(){const y=camp(today());const L=A.filter(a=>camp(a.date)===y);

@@ -91,3 +91,6 @@ Ouvre `config.js` avec le Bloc-notes et colle ces deux valeurs à la place de `C
 
 ## Supprimer un compte
 Pour que le bouton « Supprimer » de l’écran Comptes marche, colle une fois le fichier `supprimer-comptes.sql` dans Supabase > SQL Editor > New query, puis « Run ».
+
+## Exporter des tableaux lisibles
+Colle une fois `vues-lisibles.sql` dans Supabase > SQL Editor > Run. Ensuite Table Editor > export_fournisseurs / export_achats / export_parcelles > Export > Export to CSV.

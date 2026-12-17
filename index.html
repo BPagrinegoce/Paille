@@ -1057,6 +1057,20 @@ async function openH(t,id,sub){if(!sb||!id)return;const D=HD[t];
     const w=r.action==='ajout'?'a créé '+D.q:r.action==='suppression'?'a supprimé '+D.q:ch.length?'a modifié':'a enregistré sans changement visible';
     const who=r.user_email?r.user_email.split('@')[0]:'inconnu';
     return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong>${esc(who)}</strong> ${esc(w)}<br><small class="note">${esc(d)}${r.user_email?' · '+esc(r.user_email):''}</small></div>${ch.length?`<ul style="margin:6px 0 0;padding-left:18px">${ch.join('')}</ul>`:''}</div>`}).join('')}
+/* historique d'une personne (écran Comptes, administrateurs seulement) */
+const HT={parcelles:'Parcelle',fournisseurs:'Fournisseur',achats:'Achat de paille',compost_tiers:'Compost · contact',compost_mvts:'Compost · opération'};
+const hObj=(t,o)=>{o=o||{};return t==='parcelles'?[fNom(o.fid),o.nom,o.saison].filter(Boolean).join(' · '):t==='achats'?[fNom(o.fid),fmtD(o.date),o.t?o.t+' t':''].filter(Boolean).join(' · '):t==='compost_mvts'?[o.sens==='vente'?'vente':'achat',fmtD(o.date),o.t?o.t+' t':''].filter(Boolean).join(' · '):o.nom||''};
+async function openHU(uid_,email,label){if(!sb||!ME.admin)return;
+  $('#dHs').textContent='Tout ce que '+label+' a fait (300 derniers changements)';const el=$('#hList');el.innerHTML='<p class="note">Chargement…</p>';$('#dH').showModal();
+  let q=sb.from('historique').select('table_nom,action,avant,apres,user_email,fait_le').order('fait_le',{ascending:false}).limit(300);
+  q=uid_?q.eq('user_id',uid_):q.eq('user_email',email);
+  const{data,error}=await q;
+  if(error){el.innerHTML='<p class="note">'+(/historique|relation|schema cache/i.test(error.message||'')?'Historique pas encore activé : colle le fichier historique.sql dans Supabase (SQL Editor) et clique sur Run.':'Erreur : '+esc(error.message||error))+'</p>';return}
+  if(!data.length){el.innerHTML='<p class="note">Aucun changement enregistré pour cette personne.</p>';return}
+  el.innerHTML=data.map(r=>{const t=r.table_nom,D=HD[t];const d=new Date(r.fait_le).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
+    const ch=D&&r.action==='modif'?hDiff(t,r.avant,r.apres):[];
+    const w=r.action==='ajout'?'Création':r.action==='suppression'?'Suppression':ch.length?'Modification':'Enregistré sans changement visible';
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong>${esc(w)}</strong> · ${esc(HT[t]||t)}${hObj(t,r.apres||r.avant)?' : '+esc(hObj(t,r.apres||r.avant)):''}<br><small class="note">${esc(d)}</small></div>${ch.length?`<ul style="margin:6px 0 0;padding-left:18px">${ch.join('')}</ul>`:''}</div>`}).join('')}
 $('#histP').onclick=()=>{const p=P.find(x=>x.id===pEdit);if(p)openH('parcelles',p.id,[fNom(p.fid),p.nom,p.saison].filter(Boolean).join(' · '))};
 $('#histF').onclick=()=>{const f=F.find(x=>x.id===S.editF);if(f)openH('fournisseurs',f.id,f.nom)};
 $('#histA').onclick=()=>{const a=A.find(x=>x.id===S.editA);if(a)openH('achats',a.id,[fNom(a.fid),fmtD(a.date),a.t?a.t+' t':''].filter(Boolean).join(' · '))};
@@ -1276,12 +1290,13 @@ async function drawAdm(){const el=$('#tAdm');if(!sb||!ME.admin){el.innerHTML='';
   const{data,error}=await sb.from('profils').select('user_id,email,nom,admin,rubriques').order('email');
   if(error){el.innerHTML='<tbody><tr><td>Erreur : '+esc(error.message)+'</td></tr></tbody>';return}
   ADM=data;
-  el.innerHTML='<thead><tr><th>Compte</th><th>Nom affiché</th><th>Rubriques</th><th>Admin</th><th></th></tr></thead><tbody>'+ADM.map(p=>`<tr data-u="${esc(p.user_id)}"><td><strong>${esc(p.email||'')}</strong></td><td><input class="anom" value="${esc(p.nom||'')}" placeholder="Prénom" style="max-width:180px"></td><td>${Object.keys(RUB).map(r=>`<label><input type="checkbox" data-r="${r}" ${(p.rubriques||[]).includes(r)?'checked':''}>${esc(RUB[r].t)}</label>`).join('')}</td><td><label><input type="checkbox" class="aadm" ${p.admin?'checked':''} ${p.user_id===ME.id?'disabled title="Tu ne peux pas te retirer toi-même"':''}>Admin</label></td><td>${p.user_id===ME.id?'':`<button type="button" class="btn s adel" style="color:#b23a1e;border-color:#b23a1e">Supprimer</button>`}</td></tr>`).join('')+'</tbody>';
+  el.innerHTML='<thead><tr><th>Compte</th><th>Nom affiché</th><th>Rubriques</th><th>Admin</th><th></th></tr></thead><tbody>'+ADM.map(p=>`<tr data-u="${esc(p.user_id)}"><td><strong>${esc(p.email||'')}</strong></td><td><input class="anom" value="${esc(p.nom||'')}" placeholder="Prénom" style="max-width:180px"></td><td>${Object.keys(RUB).map(r=>`<label><input type="checkbox" data-r="${r}" ${(p.rubriques||[]).includes(r)?'checked':''}>${esc(RUB[r].t)}</label>`).join('')}</td><td><label><input type="checkbox" class="aadm" ${p.admin?'checked':''} ${p.user_id===ME.id?'disabled title="Tu ne peux pas te retirer toi-même"':''}>Admin</label></td><td style="white-space:nowrap"><button type="button" class="btn s ahist">Historique</button> ${p.user_id===ME.id?'':`<button type="button" class="btn s adel" style="color:#b23a1e;border-color:#b23a1e">Supprimer</button>`}</td></tr>`).join('')+'</tbody>';
   el.querySelectorAll('tr[data-u]').forEach(tr=>{const u=tr.dataset.u,p=ADM.find(x=>x.user_id===u);
     const save=async ch=>{const{error}=await sb.from('profils').update(ch).eq('user_id',u);if(error){toast('Erreur : '+error.message);drawAdm();return}Object.assign(p,ch);toast('Enregistré pour '+(p.nom||p.email))};
     tr.querySelectorAll('input[data-r]').forEach(c=>c.onchange=()=>save({rubriques:[...tr.querySelectorAll('input[data-r]:checked')].map(x=>x.dataset.r)}));
     tr.querySelector('.aadm').onchange=e=>save({admin:e.target.checked});
     tr.querySelector('.anom').onchange=e=>save({nom:e.target.value.trim()});
+    tr.querySelector('.ahist').onclick=()=>openHU(u,p.email,p.nom||p.email);
     const db_=tr.querySelector('.adel');if(db_)db_.onclick=async()=>{const who=p.nom?p.nom+' ('+p.email+')':p.email;
       if(!confirm('Supprimer définitivement le compte de '+who+' ?\n\nLa personne ne pourra plus se connecter. Ses saisies (fournisseurs, achats, parcelles…) restent dans l\'appli. Ça ne peut pas être annulé.'))return;
       db_.disabled=true;const{error}=await sb.rpc('supprimer_compte',{cible:u});

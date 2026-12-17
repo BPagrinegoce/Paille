@@ -83,9 +83,9 @@ nav a.back{color:var(--olivel)}
 </header>
 <section class="kpis" id="kpis" aria-label="Chiffres clés" hidden>
   <div class="kpi"><b id="kF">0</b><span>fournisseurs</span></div>
-  <div class="kpi"><b id="kT">0 t</b><span>achetées cette saison</span></div>
-  <div class="kpi"><b id="kE">0 €</b><span>engagés cette saison</span></div>
-  <div class="kpi"><b id="kP">0 ha</b><span>achetés cette saison</span></div>
+  <div class="kpi"><b id="kT">0 t</b><span>achetées · <span class="kS">cette saison</span></span></div>
+  <div class="kpi"><b id="kE">0 €</b><span>engagés · <span class="kS">cette saison</span></span></div>
+  <div class="kpi"><b id="kP">0 ha</b><span>achetés · <span class="kS">cette saison</span></span></div>
 </section>
 
 <style>
@@ -566,8 +566,8 @@ const stY=(f,y)=>{y=String(y||SY||camp(today()));let s=(f.stY||{})[y];if(s==null
 const stOf=f=>stY(f);
 const prevY=()=>String(+(SY||camp(today()))-1);
 function sYears(){const s=new Set([ST0,camp(today())]);F.forEach(f=>Object.keys(f.stY||{}).forEach(y=>s.add(y)));return [...s].sort().reverse()}
-function sYearSel(){if(!SY)SY=camp(today());const h=sYears().map(y=>`<option value="${y}" ${y===SY?'selected':''}>Statuts ${y}</option>`).join('');
-  document.querySelectorAll('.sYear').forEach(el=>{el.innerHTML=h;el.onchange=e=>{SY=e.target.value;render()}})}
+function sYearSel(){if(!SY)SY=dY||camp(today());const h=sYears().map(y=>`<option value="${y}" ${y===SY?'selected':''}>Statuts ${y}</option>`).join('');
+  document.querySelectorAll('.sYear').forEach(el=>{el.innerHTML=h;el.onchange=e=>{SY=dY=e.target.value;render()}})}
 const stMatch=(f,set)=>!set.size||set.has(stOf(f));
 function stChips(el,set,cb){const n={};F.forEach(f=>{const k=stOf(f);n[k]=(n[k]||0)+1});
   el.innerHTML=Object.entries(STATUTS).filter(([k])=>n[k]).map(([k,v])=>`<button class="chip" aria-pressed="${set.has(k)}" data-s="${k}"><span class="dot" style="background:${v.c}"></span>${esc(v.l)} · ${n[k]}</button>`).join('');
@@ -1052,7 +1052,7 @@ function drawCasse(){const PL=P.filter(p=>!pY||pY==='tout'||String(p.saison)===S
      $('#champRp').onclick=()=>done('rChamp');$('#presseRp').onclick=()=>done('rPresse');$('#cancelRp').onclick=()=>$('#dRp').close();
      $('#dRp').showModal()})}
 function drawD(){
-  const Y=years();if(!dY||(!Y.includes(dY)))dY=camp(today());
+  const Y=[...new Set([...years(),...sYears()])].sort().reverse();if(!dY||(!Y.includes(dY)))dY=camp(today());
   $('#dYear').innerHTML=Y.map(y=>`<option value="${y}" ${y===dY?'selected':''}>Saison ${y}</option>`).join('');
   const L=A.filter(a=>camp(a.date)===dY),PA=A.filter(a=>camp(a.date)===String(+dY-1));
   const sum=(l,f)=>l.reduce((s,a)=>s+f(a),0);
@@ -1078,7 +1078,7 @@ function drawD(){
   drawCasse();
   drawCRM();
 }
-$('#dYear').onchange=e=>{dY=e.target.value;drawD()};
+$('#dYear').onchange=e=>{dY=SY=e.target.value;render()};
 
 /* ---------- CRM : suivi des fournisseurs ---------- */
 const STG={
@@ -1152,9 +1152,10 @@ $('#fX').onsubmit=e=>{e.preventDefault();const f=xF;if(!f)return;const fm=e.targ
   if(res==='accord'){location.hash='achats';setTimeout(()=>openA(null,f.id),150)}};
 
 /* ---------- rendu global ---------- */
-function kpis(){const y=camp(today());const L=A.filter(a=>camp(a.date)===y);
+function kpis(){const y=dY||camp(today());const L=A.filter(a=>camp(a.date)===y);
   const t=L.reduce((s,a)=>s+num(a.t),0),e=L.reduce((s,a)=>s+num(a.t)*num(a.prix),0);
   $('#kF').textContent=F.length;$('#kT').textContent=t.toLocaleString('fr-FR',{maximumFractionDigits:1})+' t';$('#kE').textContent=eur(e);$('#kP').textContent=L.reduce((s,a)=>s+num(a.ha),0).toLocaleString('fr-FR',{maximumFractionDigits:0})+' ha';
+  document.querySelectorAll('.kS').forEach(e=>e.textContent='saison '+y);
   $('#typesList').innerHTML=allTypes().map(t=>`<option value="${esc(t)}">`).join('')}
 function render(){sYearSel();kpis();drawMap();drawF();drawA();drawM();drawD();drawP()}
 

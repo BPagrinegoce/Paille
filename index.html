@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21a">
+<meta name="app-version" content="2026-12-21b">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1341,8 +1341,8 @@ const RUB={
   saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes.',h:'Saison <span>· parcelles</span>',v:['parcelles']},
   paille:{t:'Achat de paille',s:'Fournisseurs, achats, carte, messages groupés.',h:'Achats de paille <span>· fournisseurs</span>',v:['tableau','carte','fournisseurs','achats','messages']},
   compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']},
-  transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, marchandises pour des tiers, CMR.',h:'Transport <span>· livraisons</span>',v:['t-perso','t-tiers']}};
-const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-perso':'Paille et compost','t-tiers':'Marchandises tiers',admin:'Comptes'};
+  transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, autres marchandises, CMR.',h:'Transport <span>· livraisons</span>',v:['t-perso','t-tiers']}};
+const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-perso':'Paille et compost','t-tiers':'Autres marchandises',admin:'Comptes'};
 let ME={admin:false,rubriques:Object.keys(RUB),nom:'',email:'',ok:false};
 const can=r=>ME.admin||ME.rubriques.includes(r);
 const myRub=()=>Object.keys(RUB).filter(can);
@@ -1618,7 +1618,7 @@ function drawT(){if(!$('#tL'))return;
   const chs=[...new Map([[tMe(),tMeNom()],...TCH.map(c=>[c.user_id,c.nom]),...TR.filter(t=>t.chauffeur).map(t=>[t.chauffeur,t.chauffeurNom||tChNom(t.chauffeur)])])];
   $('#tChauf').innerHTML=(tBoss()?'<option value="">Tous les chauffeurs</option>':'<option value="">Toutes les livraisons</option>')+chs.map(([id,n])=>`<option value="${esc(id)}" ${tChSel===id?'selected':''}>${id===tMe()?'Mes livraisons':esc(n)}</option>`).join('');
   $('#tChauf').value=tChSel;
-  const tiers=tCat==='tiers';$('#tH').textContent=tiers?'Marchandises pour des tiers':'Paille et compost';
+  const tiers=tCat==='tiers';$('#tH').textContent=tiers?'Autres marchandises':'Paille et compost';
   document.querySelectorAll('#v-t-livraisons .tPerso').forEach(e=>e.hidden=tiers);
   const prod=tiers?'':$('#tProd').value;
   const base=TR.filter(t=>catOf(t)===tCat&&(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod));
@@ -1662,7 +1662,7 @@ async function tOpenCmr(c){if(!c||!c.path||!sb){toast('Fichier disponible seulem
   if(w)w.location=data.signedUrl;else location.href=data.signedUrl}
 $('#tFile').onchange=e=>{tFiles.push(...e.target.files);e.target.value='';tCmrUI()};
 function openT(id){const t=TR.find(x=>x.id===id),fm=$('#fT');tEdit=id;fm.reset();fm.dataset.cat=t?catOf(t):tCat;tFiles=[];tCmr=t?[...(t.cmr||[])]:[];$('#tErr').hidden=true;
-  $('#dTt').textContent=(t?(t.statut==='livre'?'Livraison faite':'Livraison à faire'):'Nouvelle livraison')+(fm.dataset.cat==='tiers'?' · tiers':'');
+  $('#dTt').textContent=(t?(t.statut==='livre'?'Livraison faite':'Livraison à faire'):'Nouvelle livraison')+(fm.dataset.cat==='tiers'?' · autres marchandises':'');
   $('#dTs').textContent=t?[tDay(t.date),t.chauffeurNom||tChNom(t.chauffeur)].join(' · '):'';
   fm.date.value=t?t.date||'':today();fm.produit.value=t?t.produit||'paille':'paille';
   const chs=[...new Map([[tMe(),tMeNom()],...TCH.map(c=>[c.user_id,c.nom])])];

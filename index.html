@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21o">
+<meta name="app-version" content="2026-12-21p">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -169,6 +169,8 @@ textarea{min-height:110px;resize:vertical}
 .xres input:focus-visible+span{outline:3px solid var(--red)}
 .qd{display:flex;flex-wrap:wrap;gap:6px}
 .hist{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto;font-size:14px}.hist li{padding:5px 0;border-bottom:1px solid var(--line)}.hist b{font-weight:600}
+#itMap{height:min(46vh,420px);min-height:260px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0}
+.tgo{min-width:40px;min-height:40px;display:inline-grid;place-items:center;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:inherit;cursor:pointer}
 #tpMap{height:min(58vh,540px);min-height:340px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0;margin-bottom:8px}
 .tpLg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin-bottom:14px}.tpLg span{display:inline-flex;align-items:center;gap:5px}
 #v-t-prosp a.chip{text-decoration:none;color:inherit}
@@ -634,6 +636,22 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w">Prochaine relance<input type="date" name="rel"></label>
   <div class="w qd" id="tpQd"><button type="button" class="chip" data-d="2">Dans 2 jours</button><button type="button" class="chip" data-d="7">1 semaine</button><button type="button" class="chip" data-d="14">2 semaines</button><button type="button" class="chip" data-d="30">1 mois</button><button type="button" class="chip" data-d="0">Pas de relance</button></div>
   <div class="act"><button type="button" class="btn" id="cancelTX">Annuler</button><button class="btn p">Enregistrer</button></div>
+</form></dialog>
+
+<dialog id="dIT" style="width:min(620px,96vw)"><form method="dialog" id="fIT" novalidate>
+  <h3 id="dITt" style="font-size:24px">Itinéraire camion</h3>
+  <p class="w note" id="dITs" style="margin:-4px 0 0"></p>
+  <label>Hauteur du camion (m)<input name="h" type="text" inputmode="decimal" placeholder="ex. 4,10" autocomplete="off" required></label>
+  <label>Poids total (t) <small class="note">facultatif</small><input name="w" type="text" inputmode="decimal" placeholder="ex. 44" autocomplete="off"></label>
+  <fieldset class="w xres" id="itFrom"><legend>Départ</legend>
+    <label><input type="radio" name="from" value="gps" checked><span>📍 Ma position</span></label>
+    <label id="itFromC"><input type="radio" name="from" value="charg"><span>Le chargement</span></label>
+  </fieldset>
+  <div class="w"><button type="button" class="btn p" id="itGo" style="width:100%">Calculer le trajet camion</button></div>
+  <p class="w" id="itMsg" style="margin:0;font-weight:600" role="status"></p>
+  <div class="w" id="itRes" hidden><div id="itMap"></div>
+    <p class="note" style="margin:8px 0 0">Le trajet évite les ponts et passages bas connus pour cette hauteur. Google Maps suivra le trajet grâce aux étapes ajoutées. Regarde quand même les panneaux : un pont dont la hauteur n'est pas notée sur la carte n'est pas évité.</p></div>
+  <div class="act"><a class="btn" id="itPlain" target="_blank" rel="noopener" style="margin-right:auto">Sans contrôle de hauteur</a><button type="button" class="btn" id="cancelIT">Fermer</button><a class="btn p" id="itOpen" target="_blank" rel="noopener" hidden>Ouvrir dans Google Maps</a></div>
 </form></dialog>
 
 <dialog id="dT" style="width:min(560px,96vw)"><form method="dialog" id="fT" novalidate>
@@ -1669,6 +1687,56 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
       .subscribe(st=>{if(st==='SUBSCRIBED')load()});
     load();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
+/* ---------- itinéraire camion : trajet qui évite les ponts bas, ouvert dans Google Maps avec des étapes ---------- */
+let itT=null,itK='l',itmap=null,itlayer=null;
+const itPts=t=>{const ti=catOf(t)==='tiers';
+  return{c:{lat:ti?null:t.fourLat,lon:ti?null:t.fourLon,adr:ti?t.lieuC||'':[t.fourAdr,t.fourCom].filter(Boolean).join(' '),nom:(ti?t.lieuC:t.fourNom)||'le chargement'},
+    l:{lat:ti?null:t.cliLat,lon:ti?null:t.cliLon,adr:ti?t.lieuL||'':t.cliAdr||t.client||'',nom:(ti?t.lieuL:t.client)||'la livraison'}}};
+const itOk=v=>v!==null&&v!==''&&v!==undefined&&isFinite(v);
+async function itWhere(p){if(itOk(p.lat)&&itOk(p.lon))return[+p.lon,+p.lat];if(!p.adr)throw new Error("Pas d'adresse pour "+p.nom);
+  const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent(p.adr)).then(r=>r.json());
+  const f=j.features&&j.features[0];if(!f)throw new Error('Adresse introuvable : '+p.adr);return f.geometry.coordinates}
+const itGps=()=>new Promise((ok,ko)=>{if(!navigator.geolocation)return ko(new Error('Position indisponible sur cet appareil'));
+  navigator.geolocation.getCurrentPosition(p=>ok([p.coords.longitude,p.coords.latitude]),()=>ko(new Error('Position refusée ou introuvable : autorise la localisation, ou choisis « Le chargement ».')),{enableHighAccuracy:false,timeout:12000,maximumAge:120000})});
+function itWay(res){const C=res.coords,S=res.steps||[],tot=S.reduce((a,x)=>a+x.d,0);if(!C||C.length<3||!tot)return[];
+  const n=res.km<2?1:Math.min(9,Math.max(2,Math.ceil(res.km/8)));const out=[],seen=new Set();let cum=0,i=0;
+  for(let k=1;k<=n;k++){const tg=tot*k/(n+1);while(i<S.length-1&&cum+S[i].d<tg){cum+=S[i].d;i++}
+    const w=S[i].w||[0,C.length-1],m=Math.floor((w[0]+w[1])/2);if(m>0&&m<C.length-1&&!seen.has(m)){seen.add(m);out.push(C[m])}}
+  return out}
+function openIT(t,k){if(!t)return;itT=t;itK=k;const P=itPts(t),d=P[k],fm=$('#fIT');
+  $('#dITt').textContent='Itinéraire camion · '+(k==='c'?'chargement':'livraison');$('#dITs').textContent='Vers '+d.nom+(d.adr&&d.adr!==d.nom?' · '+d.adr:'');
+  try{fm.h.value=localStorage.getItem('pl-hauteur')||'';fm.w.value=localStorage.getItem('pl-poids')||''}catch(e){}
+  $('#itFromC').hidden=k!=='l'||!(itOk(P.c.lat)||P.c.adr);fm.from.value='gps';
+  $('#itMsg').textContent='';$('#itRes').hidden=true;$('#itOpen').hidden=true;
+  const plain=tMap(d.lat,d.lon,d.adr);$('#itPlain').hidden=!plain;$('#itPlain').href=plain||'#';
+  $('#dIT').showModal();if(!fm.h.value)fm.h.focus()}
+$('#cancelIT').onclick=()=>$('#dIT').close();
+$('#itGo').onclick=async()=>{const fm=$('#fIT'),msg=$('#itMsg'),h=parseFloat(String(fm.h.value).replace(',','.')),w=parseFloat(String(fm.w.value).replace(',','.'));
+  if(!(h>=1&&h<6)){msg.textContent='Entre la hauteur du camion en mètres (ex. 4,10).';fm.h.focus();return}
+  try{localStorage.setItem('pl-hauteur',String(h));localStorage.setItem('pl-poids',w>0?String(w):'')}catch(e){}
+  if(!sb){msg.textContent='Le calcul camion a besoin de la connexion à la base.';return}
+  const b=$('#itGo');b.disabled=true;$('#itOpen').hidden=true;$('#itRes').hidden=true;
+  try{const P=itPts(itT);msg.textContent='Recherche de ta position…';
+    const from=fm.from.value==='charg'?await itWhere(P.c):await itGps();const to=await itWhere(P[itK]);
+    msg.textContent='Calcul du trajet camion…';
+    const args={body:{from,to,height:h,weight:w>0?w:null}};
+    let{data,error}=await sb.functions.invoke('itineraire',args);
+    if(error&&/404|not found|Failed to send/i.test(String(error.message||error)))({data,error}=await sb.functions.invoke('Itineraire',args));
+    if(error){let m=String(error.message||error);try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}
+      if(/404|not found|Failed to send/i.test(m))m="Le calcul camion n'est pas encore installé dans Supabase (fonction « itineraire »).";throw new Error(m)}
+    if(!data||!data.coords)throw new Error((data&&data.error)||'Pas de trajet trouvé.');
+    const WP=itWay(data),ll=c=>c[1].toFixed(5)+','+c[0].toFixed(5);
+    const url='https://www.google.com/maps/dir/?api=1&travelmode=driving'+(fm.from.value==='charg'?'&origin='+ll(from):'')+'&destination='+ll(to)+(WP.length?'&waypoints='+WP.map(ll).join('%7C'):'');
+    $('#itOpen').href=url;$('#itOpen').hidden=false;$('#itRes').hidden=false;
+    const hm=m=>m>=60?Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0'):Math.round(m)+' min';
+    msg.textContent=`${fr(data.km,0)} km · environ ${hm(data.min)} · camion de ${h.toFixed(2).replace('.',',')} m · ${WP.length} étape${WP.length>1?'s':''} pour Google Maps`;
+    if(window.L){if(!itmap){itmap=L.map('itMap',{zoomSnap:.5,maxZoom:18});itmap.attributionControl.setPrefix(false);L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}).addTo(itmap);itlayer=L.featureGroup().addTo(itmap)}
+      setTimeout(()=>{itmap.invalidateSize();itlayer.clearLayers();const line=L.polyline(data.coords.map(c=>[c[1],c[0]]),{color:'#2f6690',weight:5,opacity:.9}).addTo(itlayer);
+        L.circleMarker([from[1],from[0]],{radius:8,color:'#fff',weight:2,fillColor:'#5a8f29',fillOpacity:1}).bindTooltip('Départ').addTo(itlayer);
+        L.circleMarker([to[1],to[0]],{radius:9,color:'#fff',weight:2,fillColor:'#b23a1e',fillOpacity:1}).bindTooltip('Arrivée').addTo(itlayer);
+        WP.forEach((c,i)=>L.circleMarker([c[1],c[0]],{radius:6,color:'#fff',weight:2,fillColor:'#e0a526',fillOpacity:1}).bindTooltip('Étape '+(i+1)).addTo(itlayer));
+        itmap.fitBounds(line.getBounds().pad(.1))},60)}}
+  catch(e){msg.textContent=String(e.message||e)}finally{b.disabled=false}};
 /* ---------- TRANSPORT : prospection (admin) ---------- */
 var TP=[];let tpMapOn=(()=>{try{return localStorage.getItem('tp-carte')==='1'}catch(e){return false}})(),tpmap=null,tplayer=null,tpFit=false,tpGeoRun=false;const tpGeoKo=new Set();let tpS='todo',tpQ='',tpAll=false,tpX=null,tpEdit=null;
 const TPE={afaire:{l:'À contacter',c:'#B1B1B1'},nrp:{l:'Pas répondu',c:'#8d99ae'},contact:{l:'Contacté',c:'#2f6690'},interesse:{l:'Intéressé',c:'#e0a526'},devis:{l:'Devis envoyé',c:'#d9822b'},client:{l:'Client',c:'#5a8f29'},non:{l:'Pas intéressé',c:'#b23a1e'}};
@@ -1813,12 +1881,12 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
       <div class="thd"><b>${esc(tDay(t.date))}${late?' <span style="color:#b23a1e">· en retard</span>':''}</b><span class="tbad ${done?'ok':'todo'}">${done?'✓ Livrée':'À faire'}</span></div>
       <div class="mt"><strong>${esc(typ)}</strong>${tBoss()||tChSel!==tMe()?`<span>🚚 ${esc(t.chauffeurNom||tChNom(t.chauffeur))}</span>`:''}</div>
       ${ti?`<div class="mt"><span>Pour <strong>${esc(t.donneur||'—')}</strong></span></div>`:''}
-      <div class="leg"><small>Charger</small><span><strong>${esc((ti?t.lieuC:t.fourNom)||'—')}</strong>${!ti&&t.fourCom?' · '+esc(t.fourCom):''}</span><span style="display:flex;gap:4px">${!ti&&tel.length>=9?`<a href="tel:${esc(tel)}" aria-label="Appeler ${esc(t.fourNom||'')}" title="Appeler">${icoTel}</a>`:''}${g1?`<a href="${esc(g1)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le chargement" title="Itinéraire">${icoGo}</a>`:''}</span>
-        <small>Livrer</small><span><strong>${esc((ti?t.lieuL:t.client)||'—')}</strong></span><span>${g2?`<a href="${esc(g2)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le client" title="Itinéraire">${icoGo}</a>`:''}</span></div>
+      <div class="leg"><small>Charger</small><span><strong>${esc((ti?t.lieuC:t.fourNom)||'—')}</strong>${!ti&&t.fourCom?' · '+esc(t.fourCom):''}</span><span style="display:flex;gap:4px">${!ti&&tel.length>=9?`<a href="tel:${esc(tel)}" aria-label="Appeler ${esc(t.fourNom||'')}" title="Appeler">${icoTel}</a>`:''}${g1?`<button type="button" class="tgo" data-k="c" aria-label="Itinéraire camion vers le chargement" title="Itinéraire camion">${icoGo}</button>`:''}</span>
+        <small>Livrer</small><span><strong>${esc((ti?t.lieuL:t.client)||'—')}</strong></span><span>${g2?`<button type="button" class="tgo" data-k="l" aria-label="Itinéraire camion vers le client" title="Itinéraire camion">${icoGo}</button>`:''}</span></div>
       ${t.consignes?`<div class="cons">${esc(t.consignes)}</div>`:''}
       ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(L=>{const c=L.filter((x,i)=>docOf(x,i)==='cmr').length,p=L.length-c;return (c?'📄 '+c+' CMR':'<span style="color:#b23a1e">sans CMR</span>')+(p?' + '+p+' pesée'+(p>1?'s':''):'')})(t.cmr||[])}</span></div>`:''}
       <div style="display:flex;gap:6px"><button type="button" class="btn ${done?'':'p'} to" style="min-height:44px;flex:1">${done?'Voir / modifier':'Remplir la livraison'}</button>${(t.cmr||[]).some(c=>c.path)?`<button type="button" class="btn dl" style="min-height:44px" title="Télécharger les pièces jointes" aria-label="Télécharger les pièces jointes">⬇ PJ</button>`:''}</div></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
-  $('#tL').querySelectorAll('.tc').forEach(c=>{c.querySelector('.to').onclick=()=>openT(c.dataset.id);const d=c.querySelector('.dl');if(d)d.onclick=()=>tDlAll(TR.find(x=>x.id===c.dataset.id))})}
+  $('#tL').querySelectorAll('.tc').forEach(c=>{c.querySelector('.to').onclick=()=>openT(c.dataset.id);c.querySelectorAll('.tgo').forEach(b=>b.onclick=()=>openIT(TR.find(x=>x.id===c.dataset.id),b.dataset.k));const d=c.querySelector('.dl');if(d)d.onclick=()=>tDlAll(TR.find(x=>x.id===c.dataset.id))})}
 $('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};$('#tSai').onchange=e=>{tSai=e.target.value;drawT()};
 /* tableau de bord transport */
 function drawTD(){if(!$('#tdK'))return;const mine=!tBoss();const B=TR.filter(t=>!mine||t.chauffeur===tMe());

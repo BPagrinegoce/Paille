@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21e">
+<meta name="app-version" content="2026-12-21f">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1787,7 +1787,7 @@ async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=t
   if(finish&&ti){if(!o.donneur)err.push('le client');if(!o.lieuC)err.push('le lieu de chargement');if(!o.lieuL)err.push('le lieu de livraison');if(!o.marchandise)err.push('la marchandise');
     if(!(num(o.poids)>0))err.push('le poids');if(!tCmr.length&&!tFiles.length)err.push('au moins un CMR (photo)')}
   else if(finish){if(!o.fourNom)err.push('le fournisseur');if(!o.client)err.push('le client');if(!o.type)err.push(p==='paille'?'le type de paille':'la matière');
-    if(!(num(o.poids)>0))err.push('le poids');if(p==='paille'&&!(num(o.bottes)>0))err.push('le nombre de bottes');if(!tCmr.length&&!tFiles.length)err.push('au moins un CMR (photo)')}
+    if(!(num(o.poids)>0))err.push('le poids');if(p==='paille'&&!(num(o.bottes)>0)&&!tBoss())err.push('le nombre de bottes');if(!tCmr.length&&!tFiles.length)err.push('au moins un CMR (photo)')}
   if(err.length){$('#tErr').textContent='Il manque '+err.join(', ')+'.';$('#tErr').hidden=false;return}
   const bS=$('#saveT'),bD=$('#doneT');bS.disabled=bD.disabled=true;const lbl=bD.textContent;if(tFiles.length)bD.textContent='Envoi des CMR…';
   try{const up=await tUpload(id);o.cmr=[...tCmr,...up];

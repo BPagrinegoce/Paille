@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21k">
+<meta name="app-version" content="2026-12-21l">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -600,8 +600,9 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label id="tMaW" hidden>Matière<input name="typeC" list="tMatList" placeholder="compost"></label>
   <label>Poids (t)<input name="poids" type="number" min="0" step="any" inputmode="decimal" placeholder="ex. 24,5"></label>
   <label id="tBoW">Nombre de bottes<input name="bottes" type="number" min="0" step="1" inputmode="numeric"></label>
-  <div class="w"><p style="margin:0 0 4px;font-weight:600">CMR</p>
-    <label class="btn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">📷 Ajouter une photo ou un PDF<input type="file" id="tFile" accept="image/*,application/pdf" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
+  <div class="w"><p style="margin:0 0 4px;font-weight:600">Documents</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px"><label class="btn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">📷 Ajouter le CMR<input type="file" id="tFile" accept="image/*,application/pdf" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
+    <label class="btn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">⚖️ Ajouter un ticket de pesée<input type="file" id="tFileP" accept="image/*,application/pdf" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
     <div class="cmrl" id="tCmr"></div></div>
   <label class="w" id="tCoW">Consignes pour le chauffeur<input name="consignes" placeholder="horaires, accès, nombre de camions…"></label>
   <label class="w">Remarques du chauffeur<input name="notes" placeholder="facultatif"></label>
@@ -1671,7 +1672,7 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
       <div class="leg"><small>Charger</small><span><strong>${esc((ti?t.lieuC:t.fourNom)||'—')}</strong>${!ti&&t.fourCom?' · '+esc(t.fourCom):''}</span><span style="display:flex;gap:4px">${!ti&&tel.length>=9?`<a href="tel:${esc(tel)}" aria-label="Appeler ${esc(t.fourNom||'')}" title="Appeler">${icoTel}</a>`:''}${g1?`<a href="${esc(g1)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le chargement" title="Itinéraire">${icoGo}</a>`:''}</span>
         <small>Livrer</small><span><strong>${esc((ti?t.lieuL:t.client)||'—')}</strong></span><span>${g2?`<a href="${esc(g2)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le client" title="Itinéraire">${icoGo}</a>`:''}</span></div>
       ${t.consignes?`<div class="cons">${esc(t.consignes)}</div>`:''}
-      ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(n=>n?'📄 1 CMR'+(n>1?' + '+(n-1)+' pesée'+(n>2?'s':''):''):'<span style="color:#b23a1e">sans CMR</span>')((t.cmr||[]).length)}</span></div>`:''}
+      ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(L=>{const c=L.filter((x,i)=>docOf(x,i)==='cmr').length,p=L.length-c;return (c?'📄 '+c+' CMR':'<span style="color:#b23a1e">sans CMR</span>')+(p?' + '+p+' pesée'+(p>1?'s':''):'')})(t.cmr||[])}</span></div>`:''}
       <div style="display:flex;gap:6px"><button type="button" class="btn ${done?'':'p'} to" style="min-height:44px;flex:1">${done?'Voir / modifier':'Remplir la livraison'}</button>${(t.cmr||[]).some(c=>c.path)?`<button type="button" class="btn dl" style="min-height:44px" title="Télécharger les pièces jointes" aria-label="Télécharger les pièces jointes">⬇ PJ</button>`:''}</div></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
   $('#tL').querySelectorAll('.tc').forEach(c=>{c.querySelector('.to').onclick=()=>openT(c.dataset.id);const d=c.querySelector('.dl');if(d)d.onclick=()=>tDlAll(TR.find(x=>x.id===c.dataset.id))})}
 $('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};$('#tSai').onchange=e=>{tSai=e.target.value;drawT()};
@@ -1732,13 +1733,16 @@ function tProdUI(){const fm=$('#fT'),p=fm.produit.value,ti=fm.dataset.cat==='tie
   fm.querySelectorAll('.tPerso').forEach(e=>e.hidden=ti);fm.querySelectorAll('.tTiers').forEach(e=>e.hidden=!ti);
   $('#tTyW').hidden=ti||p!=='paille';$('#tBoW').hidden=ti||p!=='paille';$('#tMaW').hidden=ti||p!=='compost';
   const cur=fm.four.value;fm.four.innerHTML=tFourOpts(p,cur);$('#tFAW').hidden=ti||fm.four.value!=='_autre'}
-function tCmrUI(){const tt=TR.find(x=>x.id===tEdit)||{};$('#tCmr').innerHTML=[...tCmr.map((c,i)=>`<span>📄 <a href="#" data-o="${i}">${esc(i?'Pesée'+(tCmr.length>2?' '+i:''):'CMR')}</a>${c.path?`<button type="button" data-d="${i}" title="Télécharger" aria-label="Télécharger ${i?'la pesée':'le CMR'}">⬇</button>`:''}<button type="button" data-x="${i}" aria-label="Retirer ${esc(c.nom||'ce document')}">✕</button></span>`),...tFiles.map((f,i)=>`<span>🆕 ${esc(f.name)}<button type="button" data-n="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></span>`)].join('')||'<small class="note">Aucun CMR pour l\'instant.</small>';
+function tCmrUI(){const tt=TR.find(x=>x.id===tEdit)||{};$('#tCmr').innerHTML=[...tCmr.map((c,i)=>`<span>📄 <a href="#" data-o="${i}">${esc(docOf(c,i)==='pesee'?'Ticket de pesée':'CMR')}</a>${c.path?`<button type="button" data-d="${i}" title="Télécharger" aria-label="Télécharger ${docOf(c,i)==='pesee'?'le ticket de pesée':'le CMR'}">⬇</button>`:''}<button type="button" data-x="${i}" aria-label="Retirer ${esc(c.nom||'ce document')}">✕</button></span>`),...tFiles.map((f,i)=>`<span>🆕 ${f.kind==='pesee'?'Ticket de pesée':'CMR'} <small class="note">(${esc(f.file.name)})</small><button type="button" data-n="${i}" aria-label="Retirer ${esc(f.file.name)}">✕</button></span>`)].join('')||'<small class="note">Aucun CMR pour l\'instant.</small>';
   $('#tCmr').querySelectorAll('[data-o]').forEach(a=>a.onclick=e=>{e.preventDefault();tOpenCmr(tCmr[+a.dataset.o])});
   $('#tCmr').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{tCmr.splice(+b.dataset.x,1);tCmrUI()});
   $('#tCmr').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;tDl(tCmr[i],tDocName(tt,tCmr[i],i))});
   $('#tCmr').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{tFiles.splice(+b.dataset.n,1);tCmrUI()})}
-const tDocName=(t,c,i)=>{const ext=((c.path||c.nom||'').split('.').pop()||'jpg').toLowerCase();const who=(catOf(t)==='tiers'?t.lieuL:t.client)||'livraison';
-  return ((i?'Pesee':'CMR')+' '+(t.date||'')+' '+who).replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim()+(i>1?' '+i:'')+'.'+ext};
+const docOf=(c,i)=>c.doc||(i?'pesee':'cmr');
+const tBaseName=(kind,date,who)=>((kind==='pesee'?'Ticket de pesée':'CMR')+' '+(date||'')+' '+(who||'livraison')).replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim();
+const tDocName=(t,c,i)=>{const ext=((c.path||c.nom||'').split('.').pop()||'jpg').toLowerCase();
+  const same=(t.cmr||[]).filter((x,j)=>j<i&&docOf(x,j)===docOf(c,i)).length;
+  return tBaseName(docOf(c,i),t.date,catOf(t)==='tiers'?t.lieuL:t.client)+(same?' '+(same+1):'')+'.'+ext};
 async function tDl(c,name){if(!c||!c.path||!sb){toast('Fichier disponible seulement en ligne');return}
   const{data,error}=await sb.storage.from('cmr').createSignedUrl(c.path,300,{download:name||c.nom||true});
   if(error||!data){toast('Téléchargement impossible : '+(error&&error.message||''));return}
@@ -1754,7 +1758,7 @@ async function tZipAll(btn){if(!document.body.classList.contains('isadm'))return
   const old=btn.textContent;btn.disabled=true;
   try{const JSZip=await loadZip();const z=new JSZip();const used=new Set();let n=0,ko=0;
     for(const[t,c,i]of items){btn.textContent=`⬇ ${++n}/${items.length}…`;
-      const dir=i?'Pesées':'CMR';let nm=tDocName(t,c,i).replace(/^(CMR|Pesee) /,''),f=dir+'/'+nm,k=2;
+      const dir=docOf(c,i)==='pesee'?'Tickets de pesée':'CMR';let nm=tDocName(t,c,i).replace(/^(CMR|Ticket de pesée) /,''),f=dir+'/'+nm,k=2;
       while(used.has(f)){f=dir+'/'+nm.replace(/(\.\w+)$/,` (${k++})$1`)}used.add(f);
       const{data,error}=await sb.storage.from('cmr').download(c.path);if(error||!data){ko++;continue}z.file(f,data)}
     btn.textContent='⬇ Compression…';
@@ -1767,7 +1771,8 @@ async function tZipAll(btn){if(!document.body.classList.contains('isadm'))return
 async function tOpenCmr(c){if(!c||!c.path||!sb){toast('Fichier disponible seulement en ligne');return}const w=window.open('','_blank');
   const{data,error}=await sb.storage.from('cmr').createSignedUrl(c.path,900);if(error||!data){if(w)w.close();toast('Ouverture impossible : '+(error&&error.message||''));return}
   if(w)w.location=data.signedUrl;else location.href=data.signedUrl}
-$('#tFile').onchange=e=>{tFiles.push(...e.target.files);e.target.value='';tCmrUI()};
+$('#tFile').onchange=e=>{tFiles.push(...[...e.target.files].map(file=>({file,kind:'cmr'})));e.target.value='';tCmrUI()};
+$('#tFileP').onchange=e=>{tFiles.push(...[...e.target.files].map(file=>({file,kind:'pesee'})));e.target.value='';tCmrUI()};
 function openT(id){const t=TR.find(x=>x.id===id),fm=$('#fT');tEdit=id;fm.reset();fm.dataset.cat=t?catOf(t):tCat;tFiles=[];tCmr=t?[...(t.cmr||[])]:[];$('#tErr').hidden=true;
   $('#dTt').textContent=(t?(t.statut==='livre'?'Livraison faite':'Livraison à faire'):'Nouvelle livraison')+(fm.dataset.cat==='tiers'?' · autres marchandises':'');
   $('#dTs').textContent=t?[tDay(t.date),t.chauffeurNom||tChNom(t.chauffeur)].join(' · '):'';
@@ -1793,13 +1798,15 @@ $('#cancelT').onclick=()=>$('#dT').close();
 async function tShrink(f){if(!/^image\/(jpeg|png|webp)$/.test(f.type))return f;
   try{const bmp=await createImageBitmap(f);const k=Math.min(1,2000/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
     c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));return b&&b.size<f.size?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f}catch(e){return f}}
-async function tUpload(id){const out=[];
-  for(const f0 of tFiles){if(!sb){out.push({nom:f0.name,le:new Date().toISOString(),local:true});continue}
+async function tUpload(id,o){const out=[];const who=(o&&(o.cat==='tiers'?o.lieuL:o.client))||'';
+  const cnt={cmr:tCmr.filter((c,i)=>docOf(c,i)==='cmr').length,pesee:tCmr.filter((c,i)=>docOf(c,i)==='pesee').length};
+  for(const{file:f0,kind}of tFiles){const n=++cnt[kind];const base=tBaseName(kind,o&&o.date,who)+(n>1?' '+n:'');
+    if(!sb){out.push({nom:base,doc:kind,le:new Date().toISOString(),local:true});continue}
     const f=await tShrink(f0);const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
-    const path=id+'/'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+ext;
+    const path=id+'/'+(kind==='pesee'?'pesee':'cmr')+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+ext;
     const{error}=await sb.storage.from('cmr').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false});
-    if(error)throw new Error('envoi du CMR « '+f0.name+' » : '+error.message);
-    out.push({path,nom:f0.name,type:f.type,le:new Date().toISOString(),par:tMeNom()})}
+    if(error)throw new Error('envoi « '+base+' » : '+error.message);
+    out.push({path,nom:base+'.'+ext,doc:kind,type:f.type,orig:f0.name,le:new Date().toISOString(),par:tMeNom()})}
   return out}
 async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=tEdit||uid(),ti=fm.dataset.cat==='tiers',p=ti?'':fm.produit.value;
   const four=fm.four.value,lieu=TLIEUX.find(l=>l.id===four);
@@ -1818,12 +1825,12 @@ async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=t
   if(!old)o.creePar=tMe();
   const err=[];if(!o.date)err.push('la date');
   if(finish&&ti){if(!o.donneur)err.push('le client');if(!o.lieuC)err.push('le lieu de chargement');if(!o.lieuL)err.push('le lieu de livraison');if(!o.marchandise)err.push('la marchandise');
-    if(!(num(o.poids)>0))err.push('le poids');if(!tCmr.length&&!tFiles.length)err.push('au moins un CMR (photo)')}
+    if(!(num(o.poids)>0))err.push('le poids');if(!(tCmr.some((c,i)=>docOf(c,i)==='cmr')||tFiles.some(f=>f.kind==='cmr')))err.push('le CMR (photo)')}
   else if(finish){if(!o.fourNom)err.push('le fournisseur');if(!o.client)err.push('le client');if(!o.type)err.push(p==='paille'?'le type de paille':'la matière');
-    if(!(num(o.poids)>0))err.push('le poids');if(p==='paille'&&!(num(o.bottes)>0)&&!tBoss())err.push('le nombre de bottes');if(!tCmr.length&&!tFiles.length)err.push('au moins un CMR (photo)')}
+    if(!(num(o.poids)>0))err.push('le poids');if(p==='paille'&&!(num(o.bottes)>0)&&!tBoss())err.push('le nombre de bottes');if(!(tCmr.some((c,i)=>docOf(c,i)==='cmr')||tFiles.some(f=>f.kind==='cmr')))err.push('le CMR (photo)')}
   if(err.length){$('#tErr').textContent='Il manque '+err.join(', ')+'.';$('#tErr').hidden=false;return}
   const bS=$('#saveT'),bD=$('#doneT');bS.disabled=bD.disabled=true;const lbl=bD.textContent;if(tFiles.length)bD.textContent='Envoi des CMR…';
-  try{const up=await tUpload(id);o.cmr=[...tCmr,...up];
+  try{const up=await tUpload(id,o);o.cmr=[...tCmr,...up];
     const gone=(old&&old.cmr||[]).filter(c=>c.path&&!o.cmr.some(x=>x.path===c.path));
     if(finish&&o.statut!=='livre'){o.statut='livre';o.livreLe=new Date().toISOString();o.livrePar=tMeNom()}else if(!o.statut)o.statut='a_faire';
     if(!o.chauffeur&&finish){o.chauffeur=tMe();o.chauffeurNom=tMeNom()}

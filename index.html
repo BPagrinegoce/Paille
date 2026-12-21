@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21u">
+<meta name="app-version" content="2026-12-21v">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -171,6 +171,9 @@ textarea{min-height:110px;resize:vertical}
 .hist{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto;font-size:14px}.hist li{padding:5px 0;border-bottom:1px solid var(--line)}.hist b{font-weight:600}
 #itMap{height:min(46vh,420px);min-height:260px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0}
 .tgo{min-width:40px;min-height:40px;display:inline-grid;place-items:center;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:inherit;cursor:pointer}
+.sbar{height:12px;border-radius:6px;background:light-dark(#eef1e4,#1b302b);overflow:hidden}.sbar i{display:block;height:100%;background:var(--olive);border-radius:6px}
+.sbig{font:700 30px/1 "Barlow Condensed",sans-serif;color:light-dark(var(--green),var(--olivel))}
+.styp{display:flex;flex-wrap:wrap;gap:4px}
 #tpMap{height:min(58vh,540px);min-height:340px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0;margin-bottom:8px}
 .tpLg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin-bottom:14px}.tpLg span{display:inline-flex;align-items:center;gap:5px}
 #v-t-prosp a.chip{text-decoration:none;color:inherit}
@@ -376,6 +379,13 @@ a.edb{text-decoration:none}.tbl td.ed+td.ed{padding-inline-start:0}
 .pk{background:none;border:0}.pk i{display:block;width:18px;height:18px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 1.5px #072824,0 1px 3px #0008;transform:translate(-50%,-50%)}
 .psum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:-4px 0 12px;font-size:15px}
 </style>
+<section class="view" id="v-stockage">
+  <div class="crm-top"><h3 style="font-size:26px;margin-right:auto;color:light-dark(var(--green),#eef1e4)">Stockage des bottes</h3><input type="search" id="sQ" placeholder="Chercher un lieu, une commune…" aria-label="Chercher un lieu de stockage"><button class="btn p" type="button" id="sNew">+ Lieu de stockage</button></div>
+  <div class="dk" id="sK"></div>
+  <div class="cards" id="sL"></div>
+  <datalist id="sOrList"></datalist>
+</section>
+
 <section class="view" id="v-parcelles">
   <div class="bar"><h2>Parcelles</h2>
     <select id="pYear" style="max-width:170px" aria-label="Saison"></select>
@@ -602,6 +612,41 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
     <button class="btn p" value="ok">Enregistrer</button>
   </div>
 </form></dialog>
+<dialog id="dS" style="width:min(520px,96vw)"><form method="dialog" id="fS" novalidate>
+  <h3 id="dSt" style="font-size:24px">Nouveau lieu de stockage</h3>
+  <label class="w">Nom<input name="nom" placeholder="ex. Hangar de la Gare, Tas route de Domfront" autocomplete="off"></label>
+  <label class="w" style="position:relative">Adresse<input name="adresse" placeholder="Commence à taper, puis choisis" autocomplete="off"></label>
+  <label style="position:relative">Commune<input name="commune" autocomplete="off"></label>
+  <label>Code postal<input name="cp" inputmode="numeric" autocomplete="off"></label>
+  <label>Capacité (bottes) <small class="note">facultatif</small><input name="capacite" inputmode="numeric" autocomplete="off"></label>
+  <label>Poids moyen d'une botte (kg) <small class="note">facultatif</small><input name="pm" inputmode="numeric" placeholder="ex. 450" autocomplete="off"></label>
+  <label class="w">Notes<textarea name="notes" style="min-height:50px" placeholder="Accès camion, clé, bâche…"></textarea></label>
+  <div class="act"><button type="button" class="btn" id="delS" style="margin-right:auto;color:#b23a1e">Supprimer</button><button type="button" class="btn" id="cancelS">Annuler</button><button class="btn p">Enregistrer</button></div>
+</form></dialog>
+
+<dialog id="dSM" style="width:min(480px,96vw)"><form method="dialog" id="fSM" novalidate>
+  <h3 id="dSMt" style="font-size:24px">Entrée de bottes</h3>
+  <p class="w note" id="dSMs" style="margin:-4px 0 0"></p>
+  <fieldset class="w xres"><legend>Mouvement</legend>
+    <label><input type="radio" name="sens" value="entree" checked><span>➕ Entrée</span></label>
+    <label><input type="radio" name="sens" value="sortie"><span>➖ Sortie</span></label>
+  </fieldset>
+  <label>Date<input type="date" name="d"></label>
+  <label>Type de paille<select name="type"><option value="blé">Blé</option><option value="orge">Orge</option><option value="colza">Colza</option><option value="autre">Autre</option></select></label>
+  <label>Nombre de bottes<input name="bottes" inputmode="numeric" autocomplete="off" required></label>
+  <label>Poids (t) <small class="note">facultatif</small><input name="t" inputmode="decimal" autocomplete="off"></label>
+  <label class="w">Origine / destination<input name="origine" list="sOrList" placeholder="Parcelle, fournisseur, vente sur place…" autocomplete="off"></label>
+  <label class="w">Note<input name="note" autocomplete="off"></label>
+  <p class="w" id="sErr" style="margin:0;color:#b23a1e;font-weight:600" hidden></p>
+  <div class="act"><button type="button" class="btn" id="cancelSM">Annuler</button><button class="btn p">Enregistrer</button></div>
+</form></dialog>
+
+<dialog id="dSH" style="width:min(560px,96vw)"><form method="dialog">
+  <h3 id="dSHt" style="font-size:24px">Historique</h3>
+  <ul class="hist w" id="sH" style="max-height:60vh"></ul>
+  <div class="act"><button class="btn">Fermer</button></div>
+</form></dialog>
+
 <dialog id="dTP" style="width:min(520px,96vw)"><form method="dialog" id="fTP" novalidate>
   <h3 id="dTPt" style="font-size:24px">Nouveau prospect</h3>
   <label class="w">Entreprise<input name="nom" required autocomplete="off"></label>
@@ -1434,11 +1479,11 @@ addrAC($('#fF'));addrAC($('#fCT'));
 
 /* ---------- rubriques et droits ---------- */
 const RUB={
-  saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes.',h:'Saison <span>· parcelles</span>',v:['parcelles']},
+  saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes. Stockage des bottes.',h:'Saison <span>· parcelles et stockage</span>',v:['parcelles','stockage']},
   paille:{t:'Achat de paille',s:'Fournisseurs, achats, carte, messages groupés.',h:'Achats de paille <span>· fournisseurs</span>',v:['tableau','carte','fournisseurs','achats','messages']},
   compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']},
   transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, autres marchandises, CMR.',h:'Transport <span>· livraisons</span>',v:['t-tableau','t-attrib','t-perso','t-tiers','t-prosp']}};
-const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-tableau':'Tableau de bord','t-attrib':'Attribution','t-perso':'Paille et compost','t-tiers':'Autres marchandises','t-prosp':'Prospection',admin:'Comptes'};
+const VN={stockage:'Stockage',tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-tableau':'Tableau de bord','t-attrib':'Attribution','t-perso':'Paille et compost','t-tiers':'Autres marchandises','t-prosp':'Prospection',admin:'Comptes'};
 let ME={admin:false,rubriques:Object.keys(RUB),nom:'',email:'',ok:false};
 const can=r=>ME.admin||ME.rubriques.includes(r);
 const myRub=()=>Object.keys(RUB).filter(can);
@@ -1467,6 +1512,7 @@ function route(){let v=location.hash.slice(1);if(v==='t-livraisons')v='t-perso';
   if(v==='accueil')drawAcc();
   if(v==='admin')drawAdm();
   if(v==='carte'&&map)setTimeout(()=>map.invalidateSize(),50);
+  if(v==='stockage'){try{drawS()}catch(e){console.warn(e)}}
   if(v==='parcelles'){initPMap();setTimeout(()=>{if(pmap){pmap.invalidateSize();if(!pFit&&!pSaved)fitP()}},60)}
   if(v==='c-carte'){initCMap();setTimeout(()=>{if(cmap){cmap.invalidateSize();drawCMap()}},60)}}
 addEventListener('hashchange',route);
@@ -1689,6 +1735,81 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
       .subscribe(st=>{if(st==='SUBSCRIBED')load()});
     load();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
+/* ---------- SAISON : stockage des bottes ---------- */
+var STK=[],SM=[];let sEdit=null,sMv=null,sQ='';
+const LKS='paille-stockages-v1',LKSM='paille-stock-mvts-v1';
+function sLoadLocal(){try{STK=JSON.parse(localStorage.getItem(LKS)||'[]');SM=JSON.parse(localStorage.getItem(LKSM)||'[]')}catch(e){STK=[];SM=[]}}
+async function sPut(col,o){if(db){try{await db.doc(col+'/'+o.id).set(o)}catch(e){toast("Erreur d'enregistrement : "+(e.message||e))}}
+  else{const L=col==='stockages'?STK:SM;const i=L.findIndex(x=>x.id===o.id);i<0?L.push(o):L[i]=o;try{localStorage.setItem(col==='stockages'?LKS:LKSM,JSON.stringify(L))}catch(e){}drawS()}}
+async function sDel(col,id){if(db){try{await db.doc(col+'/'+id).delete()}catch(e){}}
+  else{if(col==='stockages')STK=STK.filter(x=>x.id!==id);else SM=SM.filter(x=>x.id!==id);try{localStorage.setItem(col==='stockages'?LKS:LKSM,JSON.stringify(col==='stockages'?STK:SM))}catch(e){}drawS()}}
+/* stock d'un lieu = entrées − sorties faites ; les livraisons pas encore faites sont « réservées » */
+function stockOf(id){const r={b:0,t:0,res:0,ty:{},last:null},pm=num((STK.find(x=>x.id===id)||{}).pm);
+  SM.filter(m=>m.stockId===id).forEach(m=>{const k=m.sens==='entree'?1:-1,b=num(m.bottes),t=num(m.t)||(pm?b*pm/1000:0);
+    if(m.prevu){r.res+=b;return}r.b+=k*b;r.t+=k*t;const y=m.type||'autre';r.ty[y]=(r.ty[y]||0)+k*b;if(!r.last||String(m.d)>String(r.last.d))r.last=m});
+  return r}
+/* une livraison qui charge dans un stockage crée (ou met à jour) sa sortie de stock */
+async function stockSync(o,old){const id='tr-'+o.id;
+  if(o.stockId&&num(o.bottes)>0){await sPut('stock_mvts',{id,stockId:o.stockId,d:o.date||today(),sens:'sortie',bottes:num(o.bottes),t:num(o.poids),type:o.type||'',src:'livraison',trId:o.id,prevu:o.statut!=='livre',
+    origine:'Livraison → '+(o.client||'client ?')+(o.chauffeurNom?' · 🚚 '+o.chauffeurNom:'')})}
+  else if((old&&old.stockId)||SM.some(m=>m.id===id))await sDel('stock_mvts',id)}
+const sTy=y=>({'blé':'Blé',orge:'Orge',colza:'Colza',autre:'Autre'})[y]||y||'Autre';
+function drawS(){const el=$('#sL');if(!el)return;const K=new Map(STK.map(x=>[x.id,stockOf(x.id)]));
+  const tot=[...K.values()].reduce((a,k)=>({b:a.b+k.b,t:a.t+k.t,res:a.res+k.res}),{b:0,t:0,res:0});
+  const estT=x=>Math.max(0,K.get(x.id).t);
+  const tt=STK.reduce((a,x)=>a+estT(x),0);
+  $('#sK').innerHTML=[[fr(tot.b),'bottes en stock'],[tt?'≈ '+fr(tt,0)+' t':'—','tonnage en stock'],[fr(tot.res),'réservées (livraisons à faire)'],[String(STK.length),'lieux de stockage']].map(([b,l])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(l)}</span></div>`).join('');
+  $('#sOrList').innerHTML=[...new Set([...P.map(x=>x.nom),...F.map(x=>x.nom)].filter(Boolean))].sort().slice(0,400).map(n=>`<option value="${esc(n)}">`).join('');
+  const q=sQ.toLowerCase();const L=STK.filter(x=>!q||[x.nom,x.commune,x.adresse,x.notes].join(' ').toLowerCase().includes(q)).sort((a,b)=>String(a.nom).localeCompare(String(b.nom)));
+  el.innerHTML=L.length?L.map(x=>{const k=K.get(x.id),cap=num(x.capacite),pct=cap>0?Math.max(0,Math.min(100,k.b/cap*100)):0,go=tMap(x.lat,x.lon,[x.adresse,x.commune].filter(Boolean).join(' ')),t=estT(x);
+    const ty=Object.entries(k.ty).filter(([,n])=>n>0);
+    return `<article class="cc" style="--c:${k.b>0?'#5a8f29':'#B1B1B1'}" data-id="${esc(x.id)}">
+      <h4><span>📦 ${esc(x.nom||'Sans nom')}</span>${x.commune?`<span class="bdg">${esc(x.commune)}</span>`:''}</h4>
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="sbig">${fr(k.b)} bottes</span>${t?`<span class="note">≈ ${fr(t,1)} t</span>`:''}${cap?`<span class="note">sur ${fr(cap)}</span>`:''}</div>
+      ${cap?`<div class="sbar" role="img" aria-label="Rempli à ${Math.round(pct)} %"><i style="width:${pct}%"></i></div>`:''}
+      ${ty.length?`<div class="styp">${ty.map(([y,n])=>`<span class="bdg">${esc(sTy(y))} : ${fr(n)}</span>`).join('')}</div>`:''}
+      <div class="mt">${k.res?`<span class="late">${fr(k.res)} bottes réservées pour des livraisons à faire</span>`:''}${k.last?`<span>Dernier mouvement : ${esc(fmtD(k.last.d))}</span>`:'<span>Aucun mouvement</span>'}</div>
+      <div class="cact">
+        <button type="button" class="btn s p sin" style="min-height:40px">➕ Entrée</button>
+        <button type="button" class="btn s sout" style="min-height:40px">➖ Sortie</button>
+        <button type="button" class="btn s shi" style="min-height:40px">Historique</button>
+        <span class="go">${go?`<a href="${esc(go)}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(x.nom)}">${icoGo}</a>`:''}<button type="button" class="ef" title="Fiche" aria-label="Fiche de ${esc(x.nom)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span>
+      </div></article>`}).join('')
+    :`<div class="empty" style="grid-column:1/-1">${STK.length?'Aucun lieu ne correspond.':'Aucun lieu de stockage pour l\'instant.<br>Ajoute ton premier hangar ou tas avec « + Lieu de stockage ».'}</div>`;
+  el.querySelectorAll('.cc').forEach(c=>{const x=STK.find(y=>y.id===c.dataset.id);if(!x)return;
+    c.querySelector('.sin').onclick=()=>openSM(x,'entree');c.querySelector('.sout').onclick=()=>openSM(x,'sortie');
+    c.querySelector('.shi').onclick=()=>openSH(x);c.querySelector('.ef').onclick=()=>openS(x.id)})}
+function openS(id){const x=STK.find(y=>y.id===id),fm=$('#fS');sEdit=id;fm.reset();fm._ll=null;
+  $('#dSt').textContent=x?x.nom:'Nouveau lieu de stockage';$('#delS').hidden=!x;
+  ['nom','adresse','commune','cp','capacite','pm','notes'].forEach(k=>fm[k].value=x?x[k]??'':'');
+  if(x&&itOk(x.lat))fm._ll={lat:x.lat,lon:x.lon,adresse:x.adresse||'',commune:x.commune||'',cp:x.cp||''};
+  $('#dS').showModal();if(!x)fm.nom.focus()}
+addrAC($('#fS'));
+$('#sNew').onclick=()=>openS(null);$('#cancelS').onclick=()=>$('#dS').close();
+$('#sQ').oninput=e=>{sQ=e.target.value.trim();drawS()};
+$('#delS').onclick=()=>{const x=STK.find(y=>y.id===sEdit);if(!x)return;const n=SM.filter(m=>m.stockId===x.id).length;
+  if(!confirm('Supprimer le lieu « '+x.nom+' »'+(n?' et ses '+n+' mouvements':'')+' ?'))return;$('#dS').close();
+  SM.filter(m=>m.stockId===x.id&&m.src!=='livraison').forEach(m=>sDel('stock_mvts',m.id));sDel('stockages',x.id);toast('Lieu supprimé · '+x.nom)};
+$('#fS').onsubmit=async e=>{e.preventDefault();const fm=e.target,old=STK.find(y=>y.id===sEdit),nom=fm.nom.value.trim();if(!nom){fm.nom.focus();toast('Il manque le nom du lieu.');return}
+  const o={...(old||{id:uid(),cree:today()})};['nom','adresse','commune','cp','capacite','pm','notes'].forEach(k=>o[k]=fm[k].value.trim());
+  const l=llPick(fm,o);if(l){o.lat=l.lat;o.lon=l.lon}
+  else if(!old||old.adresse!==o.adresse||old.commune!==o.commune){o.lat=null;o.lon=null;const q=[o.adresse,o.cp,o.commune].filter(Boolean).join(' ');
+    if(q)try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent(q)).then(r=>r.json());const f=j.features&&j.features[0];if(f){o.lon=+f.geometry.coordinates[0].toFixed(5);o.lat=+f.geometry.coordinates[1].toFixed(5)}}catch(x){}}
+  $('#dS').close();sPut('stockages',o);toast(old?'Lieu enregistré · '+nom:'Lieu ajouté · '+nom)};
+function openSM(x,sens){sMv=x;const fm=$('#fSM');fm.reset();fm.sens.value=sens;fm.d.value=today();$('#sErr').hidden=true;
+  const k=stockOf(x.id);$('#dSMt').textContent=(sens==='entree'?'Entrée':'Sortie')+' · '+x.nom;$('#dSMs').textContent='En stock : '+fr(k.b)+' bottes'+(k.res?' · '+fr(k.res)+' réservées':'');
+  $('#dSM').showModal();fm.bottes.focus()}
+$('#fSM').addEventListener('change',e=>{if(e.target.name==='sens'&&sMv)$('#dSMt').textContent=(e.target.value==='entree'?'Entrée':'Sortie')+' · '+sMv.nom});
+$('#cancelSM').onclick=()=>$('#dSM').close();
+$('#fSM').onsubmit=e=>{e.preventDefault();const fm=e.target,x=sMv;if(!x)return;const b=Math.round(num(fm.bottes.value));
+  if(!(b>0)){$('#sErr').textContent='Entre le nombre de bottes.';$('#sErr').hidden=false;return}
+  const k=stockOf(x.id);if(fm.sens.value==='sortie'&&b>k.b&&!confirm('Il n\'y a que '+fr(k.b)+' bottes en stock. Enregistrer quand même ?'))return;
+  const o={id:uid(),stockId:x.id,d:fm.d.value||today(),sens:fm.sens.value,bottes:b,t:num(fm.t.value),type:fm.type.value,origine:fm.origine.value.trim(),note:fm.note.value.trim(),src:'manuel',par:ME.nom||(ME.email||'').split('@')[0]||''};
+  $('#dSM').close();sPut('stock_mvts',o);toast((o.sens==='entree'?'+':'−')+fr(b)+' bottes · '+x.nom,()=>sDel('stock_mvts',o.id))};
+function openSH(x){const L=SM.filter(m=>m.stockId===x.id).sort((a,b)=>String(b.d).localeCompare(String(a.d)));$('#dSHt').textContent='Historique · '+x.nom;
+  $('#sH').innerHTML=L.length?L.map(m=>`<li style="display:flex;gap:8px;align-items:flex-start"><span style="flex:1"><b>${esc(fmtD(m.d))}</b> · ${m.sens==='entree'?'➕':'➖'} ${fr(num(m.bottes))} bottes ${esc(sTy(m.type))}${num(m.t)?' · '+fr(num(m.t),2)+' t':''}${m.prevu?' · <i>réservé (livraison à faire)</i>':''}${m.origine?'<br><small class="note">'+esc(m.origine)+'</small>':''}${m.note?'<br><small class="note">'+esc(m.note)+'</small>':''}</span>${m.src==='livraison'?'<small class="note">🚚</small>':`<button type="button" data-x="${esc(m.id)}" aria-label="Supprimer ce mouvement" style="min-width:32px;min-height:32px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:#b23a1e">✕</button>`}</li>`).join(''):'<li class="note">Aucun mouvement pour l\'instant.</li>';
+  $('#sH').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const m=SM.find(y=>y.id===b.dataset.x);if(!m||!confirm('Supprimer ce mouvement ?'))return;sDel('stock_mvts',m.id);b.closest('li').remove();toast('Mouvement supprimé',()=>sPut('stock_mvts',m))});
+  $('#dSH').showModal()}
 /* ---------- itinéraire camion : trajet qui évite les ponts bas, ouvert dans Google Maps avec des étapes ---------- */
 let itT=null,itK='l',itmap=null,itlayer=null,itDepLL=null;
 const itRecs=()=>{try{return JSON.parse(localStorage.getItem('pl-departs')||'[]')}catch(e){return[]}};
@@ -1959,7 +2080,8 @@ async function tSend(ch,L,btn){if(!L||!L.length)return;
 $('#addT2').onclick=()=>{tCat='perso';openT(null)};$('#tProd').onchange=drawT;
 $('#addT').onclick=()=>openT(null);$('#zipT').onclick=e=>tZipAll(e.currentTarget);
 function tFourOpts(prod,cur){const L=TLIEUX.filter(l=>l.sorte===prod&&(prod==='paille'||l.role!=='client')).sort((a,b)=>String(a.nom).localeCompare(String(b.nom)));
-  return '<option value="">— choisir —</option>'+L.map(l=>`<option value="${esc(l.id)}" ${cur===l.id?'selected':''}>${esc(l.nom)}${l.commune?' · '+esc(l.commune):''}</option>`).join('')+`<option value="_autre" ${cur==='_autre'?'selected':''}>Autre (pas dans la liste)…</option>`}
+  const S=prod==='paille'?STK.slice().sort((a,b)=>String(a.nom).localeCompare(String(b.nom))):[];
+  return '<option value="">— choisir —</option>'+(S.length?'<optgroup label="Lieux de stockage">'+S.map(x=>{const k=SM.length?stockOf(x.id):null;return `<option value="st:${esc(x.id)}" ${cur==='st:'+x.id?'selected':''}>📦 ${esc(x.nom)}${x.commune?' · '+esc(x.commune):''}${k?' · '+fr(k.b)+' bottes':''}</option>`}).join('')+'</optgroup><optgroup label="Fournisseurs">':'')+L.map(l=>`<option value="${esc(l.id)}" ${cur===l.id?'selected':''}>${esc(l.nom)}${l.commune?' · '+esc(l.commune):''}</option>`).join('')+`<option value="_autre" ${cur==='_autre'?'selected':''}>Autre (pas dans la liste)…</option>`+(S.length?'</optgroup>':'')}
 function tProdUI(){const fm=$('#fT'),p=fm.produit.value,ti=fm.dataset.cat==='tiers';
   fm.querySelectorAll('.tPerso').forEach(e=>e.hidden=ti);fm.querySelectorAll('.tTiers').forEach(e=>e.hidden=!ti);
   $('#tTyW').hidden=ti||p!=='paille';$('#tBoW').hidden=ti||p!=='paille';$('#tMaW').hidden=ti||p!=='compost';
@@ -2055,10 +2177,12 @@ async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=t
   else o.chauffeurNom=o.chauffeur?(o.chauffeur===tMe()?tMeNom():tChNom(o.chauffeur)):'';
   if(old&&old.chauffeur!==o.chauffeur)o.envoye='';
   if(ti){}
+  else if(String(four).startsWith('st:')&&STK.find(x=>'st:'+x.id===four)){const x=STK.find(y=>'st:'+y.id===four);Object.assign(o,{fourId:four,fourNom:x.nom,fourCom:x.commune||'',fourAdr:x.adresse||'',fourTel:'',fourLat:x.lat??'',fourLon:x.lon??''})}
   else if(four==='_autre'){Object.assign(o,{fourId:'',fourNom:fm.fourAutre.value.trim(),fourCom:'',fourAdr:'',fourTel:'',fourLat:'',fourLon:''})}
   else if(lieu){Object.assign(o,{fourId:lieu.id,fourNom:lieu.nom,fourCom:lieu.commune||'',fourAdr:lieu.adresse||'',fourTel:lieu.tel||'',fourLat:lieu.lat??'',fourLon:lieu.lon??''})}
   else if(!four){Object.assign(o,{fourId:'',fourNom:''})}
   if(ti){}else if(cl)Object.assign(o,{cliId:cl.id,cliAdr:[cl.adresse,cl.commune].filter(Boolean).join(' '),cliLat:cl.lat??'',cliLon:cl.lon??''});else if(!old||old.client!==cli){const p=cli&&TR.find(x=>x.id!==o.id&&x.client===cli&&x.cliAdr);Object.assign(o,p?{cliId:'',cliAdr:p.cliAdr,cliLat:p.cliLat??'',cliLon:p.cliLon??''}:{cliId:'',cliAdr:'',cliLat:'',cliLon:''})}
+  o.stockId=!ti&&p==='paille'&&String(o.fourId||'').startsWith('st:')?String(o.fourId).slice(3):'';
   if(!old)o.creePar=tMe();
   const err=[];if(!o.date)err.push('la date');
   if(finish&&ti){if(!o.donneur)err.push('le client');if(!o.lieuC)err.push('le lieu de chargement');if(!o.lieuL)err.push('le lieu de livraison');if(!o.marchandise)err.push('la marchandise');
@@ -2071,13 +2195,13 @@ async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=t
     const gone=(old&&old.cmr||[]).filter(c=>c.path&&!o.cmr.some(x=>x.path===c.path));
     if(finish&&o.statut!=='livre'){o.statut='livre';o.livreLe=new Date().toISOString();o.livrePar=tMeNom()}else if(!o.statut)o.statut='a_faire';
     if(!o.chauffeur&&finish){o.chauffeur=tMe();o.chauffeurNom=tMeNom()}
-    $('#dT').close();await tput(o);
+    $('#dT').close();await tput(o);stockSync(o,old);
     if(gone.length&&sb)sb.storage.from('cmr').remove(gone.map(c=>c.path)).catch(()=>{});
     toast(finish?'Livraison enregistrée ✓':old?'Enregistré':'Livraison ajoutée')}
   catch(e){$('#tErr').textContent='Problème : '+(e.message||e)+'. Vérifie ta connexion et réessaie.';$('#tErr').hidden=false}
   finally{bS.disabled=bD.disabled=false;bD.textContent=lbl}}
 $('#saveT').onclick=()=>saveT(false);$('#doneT').onclick=()=>saveT(true);
-$('#delT').onclick=()=>{const t=TR.find(x=>x.id===tEdit);if(!t)return;if(!confirm('Supprimer cette livraison ?'))return;$('#dT').close();tdel(t.id);toast('Livraison supprimée',()=>tput(t))};
+$('#delT').onclick=()=>{const t=TR.find(x=>x.id===tEdit);if(!t)return;if(!confirm('Supprimer cette livraison ?'))return;$('#dT').close();tdel(t.id);stockSync({...t,stockId:''},t);toast('Livraison supprimée',()=>tput(t))};
 
 async function loadMe(){try{const{data:{user}}=await sb.auth.getUser();ME.id=user.id;ME.email=user.email||'';ME.tmp=!!(user.user_metadata&&user.user_metadata.mdp_provisoire);
     const{data,error}=await sb.from('profils').select('admin,rubriques,nom').eq('user_id',user.id).maybeSingle();
@@ -2089,17 +2213,19 @@ async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);
   const first=!location.hash||location.hash==='#accueil';
   await loadMe();
   if(ME.tmp)askPw();
-  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}if(can('transport')){want.add('transports');tLoadRef();if(ME.admin)want.add('transport_prospects')}
+  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}if(can('saison')||can('transport')||ME.admin)want.add('stockages');if(can('saison')||ME.admin)want.add('stock_mvts');if(can('transport')){want.add('transports');tLoadRef();if(ME.admin)want.add('transport_prospects')}
   const got=new Set();const done=t=>{got.add(t);if(got.size>=want.size)setSync('Enregistré en ligne')};if(!want.size)setSync('');
   if(want.has('fournisseurs'))db.collection('fournisseurs').onSnapshot(s=>{const fst=!F.length;F=s.docs.map(x=>({...x.data(),id:x.id}));render();done('fournisseurs');if(fst)syncAll()},e=>setSync('Erreur de connexion : '+(e.message||e)));
   if(want.has('achats'))db.collection('achats').onSnapshot(s=>{A=s.docs.map(x=>({...x.data(),id:x.id}));render();done('achats')},e=>{});
   if(want.has('parcelles'))db.collection('parcelles').onSnapshot(s=>{P=s.docs.map(x=>({...x.data(),id:x.id}));if(!pLoaded){pLoaded=true;pY=null;pFit=false}drawP();drawD();syncAll();done('parcelles');if(!pFit&&!pSaved&&location.hash==='#parcelles')fitP()},e=>{});
   if(want.has('compost_tiers'))db.collection('compost_tiers').onSnapshot(s=>{CT=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_tiers')},e=>setSync('Compost : lance rubriques.sql dans Supabase'));
   if(want.has('transports'))db.collection('transports').onSnapshot(s=>{TR=s.docs.map(x=>({...x.data(),id:x.id}));drawT();done('transports')},e=>setSync('Transport : lance transport.sql dans Supabase'));
+  if(want.has('stockages'))db.collection('stockages').onSnapshot(s=>{STK=s.docs.map(x=>({...x.data(),id:x.id}));drawS();done('stockages')},e=>{done('stockages');setSync('Stockage : lance stockage.sql dans Supabase (SQL Editor)')});
+  if(want.has('stock_mvts'))db.collection('stock_mvts').onSnapshot(s=>{SM=s.docs.map(x=>({...x.data(),id:x.id}));drawS();done('stock_mvts')},e=>{done('stock_mvts')});
   if(want.has('transport_prospects'))db.collection('transport_prospects').onSnapshot(s=>{TP=s.docs.map(x=>({...x.data(),id:x.id}));drawTP();done('transport_prospects')},e=>{done('transport_prospects');setSync('Prospection : lance transport-prospection.sql dans Supabase (SQL Editor)')});
   if(want.has('compost_mvts'))db.collection('compost_mvts').onSnapshot(s=>{CM=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_mvts')},e=>{});
   const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=L[0]==='transport'?'t-perso':RUB[L[0]].v[0];else route()}
-if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();tLoadLocal();tpLoadLocal();render();cRender();drawT();drawTP();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
+if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();tLoadLocal();tpLoadLocal();sLoadLocal();drawS();render();cRender();drawT();drawTP();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
 else{
   /* on reste connecté tant qu'on utilise l'appli ; après 7 jours sans l'ouvrir, il faut se reconnecter */
   const IDLE=7*864e5,LA='bp-derniere-activite';

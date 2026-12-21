@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21r">
+<meta name="app-version" content="2026-12-21s">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1705,7 +1705,9 @@ $('#itFrom').addEventListener('change',itDepToggle);
   inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,200))}
 const itPts=t=>{const ti=catOf(t)==='tiers';
   return{c:{lat:ti?null:t.fourLat,lon:ti?null:t.fourLon,adr:ti?t.lieuC||'':[t.fourAdr,t.fourCom].filter(Boolean).join(' '),nom:(ti?t.lieuC:t.fourNom)||'le chargement'},
-    l:{lat:ti?null:t.cliLat,lon:ti?null:t.cliLon,adr:ti?t.lieuL||'':t.cliAdr||t.client||'',nom:(ti?t.lieuL:t.client)||'la livraison'}}};
+    l:{lat:ti?null:t.cliLat,lon:ti?null:t.cliLon,adr:ti?t.lieuL||'':t.cliAdr||cliPlace(t.client),nom:(ti?t.lieuL:t.client)||'la livraison'}}};
+/* lieu d'un client sans adresse : la commune entre parenthèses « SCEA Hulmer (Hauteville-la-Guichard) », sinon le nom */
+function cliPlace(c){c=String(c||'').trim();if(!c)return'';const m=c.match(/\(([^()]+)\)\s*$/);return m?m[1].trim():c}
 const itOk=v=>v!==null&&v!==''&&v!==undefined&&isFinite(v);
 async function itWhere(p){if(itOk(p.lat)&&itOk(p.lon))return[+p.lon,+p.lat];if(!p.adr)throw new Error("Pas d'adresse pour "+p.nom);
   const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent(p.adr)).then(r=>r.json());
@@ -1889,7 +1891,7 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
   const L=base.filter(t=>tSt==='ok'?t.statut==='livre':t.statut!=='livre').sort((a,b)=>tSt==='ok'?(b.date||'').localeCompare(a.date||''):(a.date||'9').localeCompare(b.date||'9'));
   $('#tCliList').innerHTML=[...new Set([...TR.map(t=>t.client).filter(Boolean),...TLIEUX.filter(l=>l.sorte==='compost'&&l.role!=='fournisseur').map(l=>l.nom)])].sort().map(c=>`<option value="${esc(c)}">`).join('');
   $('#tL').innerHTML=L.length?L.slice(0,tSt==='ok'?80:200).map(t=>{const done=t.statut==='livre',late=!done&&t.date&&t.date<today();
-    const go1=tMap(t.fourLat,t.fourLon,[t.fourAdr,t.fourCom].filter(Boolean).join(' ')),go2=tMap(t.cliLat,t.cliLon,t.cliAdr||'');
+    const go1=tMap(t.fourLat,t.fourLon,[t.fourAdr,t.fourCom].filter(Boolean).join(' ')),go2=tMap(t.cliLat,t.cliLon,t.cliAdr||cliPlace(t.client));
     const tel=String(t.fourTel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0].replace(/[^\d+]/g,'');
     const ti=catOf(t)==='tiers';
     const typ=ti?(t.marchandise||'Marchandise')+(t.quantite?' · '+t.quantite:''):t.produit==='paille'?'Paille'+(t.type?' '+t.type:''):'Compost'+(t.type&&t.type!=='compost'?' · '+t.type:'');

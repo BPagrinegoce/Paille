@@ -59,6 +59,19 @@ if (DEMO) { // exemple : 3 vrais fournisseurs non achetés, dont un en retard
 }
 const enCours = A.filter(a => camp(a.date) === Y && (a.statut || 'a') === 'a').length;
 console.log(`${L.length} relance(s), ${enCours} achat(s) en cours, ${subs.length} téléphone(s) abonné(s).`);
+// --- prospects transport à relancer (admins seulement) ; table facultative
+let TPR = [];
+try { TPR = (await rows('transport_prospects')).filter(x => x.relance && x.relance <= today && x.etape !== 'non' && x.etape !== 'client'); } catch (e) { console.log('Pas de prospection transport :', e.message.slice(0, 80)); }
+if (DEMO && !TPR.length) TPR = [{ nom: 'Coopérative (exemple)', relance: today }];
+console.log(`${TPR.length} prospect(s) transport à relancer.`);
+if (TPR.length) {
+  const nm = TPR.slice(0, 6).map(x => x.nom + (dd(x.relance) > 0 ? ` (retard ${dd(x.relance)} j)` : '')).join(', ') + (TPR.length > 6 ? ` et ${TPR.length - 6} autres` : '');
+  const pl = JSON.stringify({ title: DEMO ? 'BP Agrinégoce (exemple)' : 'BP Agrinégoce', body: `Prospection transport : ${TPR.length} à relancer · ${nm}`, url: './#t-prosp', tag: 'prosp-' + today });
+  const adm = new Set(prof.filter(x => x.admin).map(x => x.user_id));
+  for (const s of subs) { if (!adm.has(s.user_id)) continue;
+    try { await webpush.sendNotification(s.sub, pl, { TTL: 6 * 3600, urgency: 'normal' }); } catch (e) { console.error('Envoi prospection raté :', e.statusCode || e.message); } }
+}
+
 if (!L.length && !TEST) { console.log('Rien à relancer : pas de notification.'); process.exit(0); }
 
 const names = L.slice(0, 6).map(f => { const n = dd(f.relance); return f.nom + (n > 0 ? ` (retard ${n} j)` : ''); });

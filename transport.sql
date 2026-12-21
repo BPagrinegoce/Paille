@@ -15,8 +15,10 @@ do $$ begin
 end $$;
 
 drop policy if exists "tout" on public.transports;
+-- un chauffeur ne voit et ne modifie que ses livraisons ; les admins voient tout
 create policy "tout" on public.transports for all to authenticated
-  using (public.a_rubrique('transport')) with check (public.a_rubrique('transport'));
+  using (public.est_admin() or (public.a_rubrique('transport') and data->>'chauffeur' = auth.uid()::text))
+  with check (public.est_admin() or (public.a_rubrique('transport') and data->>'chauffeur' = auth.uid()::text));
 
 -- 2) Les chauffeurs peuvent choisir un fournisseur ou un client sans avoir accès aux
 --    rubriques Paille ou Compost : on ne leur donne que le nom, l'adresse, le téléphone et le point GPS.

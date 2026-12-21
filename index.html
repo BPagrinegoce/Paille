@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21l">
+<meta name="app-version" content="2026-12-21m">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -588,6 +588,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label>Date<input name="date" type="date" required></label>
   <label class="tPerso">Produit<select name="produit"><option value="paille">Paille</option><option value="compost">Compost</option></select></label>
   <label class="w" id="tChW">Chauffeur<select name="chauffeur"></select></label>
+  <label class="w" id="tChAW" hidden>Nom du chauffeur<input name="chauffeurAutre" list="tChList" placeholder="ex. Emmanuel, Pierre…"></label><datalist id="tChList"></datalist>
   <label class="w tPerso">Chargement chez (fournisseur)<select name="four" required></select></label>
   <label class="w" id="tFAW" hidden>Nom du fournisseur<input name="fourAutre" placeholder="Nom et commune"></label>
   <label class="w tPerso">Livré à (client)<input name="client" list="tCliList" required placeholder="Nom du client"></label>
@@ -1778,8 +1779,10 @@ function openT(id){const t=TR.find(x=>x.id===id),fm=$('#fT');tEdit=id;fm.reset()
   $('#dTs').textContent=t?[tDay(t.date),t.chauffeurNom||tChNom(t.chauffeur)].join(' · '):'';
   fm.date.value=t?t.date||'':today();fm.produit.value=t?t.produit||'paille':'paille';
   const chs=[...new Map([[tMe(),tMeNom()],...TCH.map(c=>[c.user_id,c.nom])])];
-  fm.chauffeur.innerHTML='<option value="">Pas encore attribuée</option>'+chs.map(([i,n])=>`<option value="${esc(i)}">${esc(n)}</option>`).join('');
-  fm.chauffeur.value=t?t.chauffeur||'':(tBoss()?'':tMe());fm.chauffeur.disabled=!tBoss();
+  const ext=[...new Map(TR.filter(x=>String(x.chauffeur||'').startsWith('nom:')).map(x=>[x.chauffeur,x.chauffeurNom]))];
+  fm.chauffeur.innerHTML='<option value="">Pas encore attribuée</option>'+chs.map(([i,n])=>`<option value="${esc(i)}">${esc(n)}</option>`).join('')+ext.map(([i,n])=>`<option value="${esc(i)}">${esc(n)} (sans compte)</option>`).join('')+'<option value="_autre">Autre chauffeur (sans compte)…</option>';
+  $('#tChList').innerHTML=ext.map(([,n])=>`<option value="${esc(n)}">`).join('');
+  fm.chauffeur.value=t?t.chauffeur||'':(tBoss()?'':tMe());fm.chauffeur.disabled=!tBoss();fm.chauffeurAutre.value='';$('#tChAW').hidden=true;
   fm.four.innerHTML=tFourOpts(fm.produit.value,'');fm.four.value=t?(t.fourId||(t.fourNom?'_autre':'')):'';
   if(t&&t.fourId&&fm.four.value!==t.fourId){fm.four.insertAdjacentHTML('afterbegin',`<option value="${esc(t.fourId)}">${esc(t.fourNom||'')}</option>`);fm.four.value=t.fourId}
   fm.fourAutre.value=t&&!t.fourId?t.fourNom||'':'';
@@ -1793,6 +1796,7 @@ function openT(id){const t=TR.find(x=>x.id===id),fm=$('#fT');tEdit=id;fm.reset()
   $('#dT').showModal()}
 $('#fT').addEventListener('input',()=>{$('#tErr').hidden=true});
 $('#fT').produit.onchange=()=>{$('#fT').four.value='';tProdUI()};
+$('#fT').chauffeur.onchange=()=>{$('#tChAW').hidden=$('#fT').chauffeur.value!=='_autre'};
 $('#fT').four.onchange=()=>{$('#tFAW').hidden=$('#fT').four.value!=='_autre'};
 $('#cancelT').onclick=()=>$('#dT').close();
 async function tShrink(f){if(!/^image\/(jpeg|png|webp)$/.test(f.type))return f;
@@ -1815,7 +1819,10 @@ async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=t
     type:p==='paille'?fm.typeP.value:fm.typeC.value.trim(),poids:fm.poids.value.trim(),bottes:p==='paille'?fm.bottes.value.trim():'',
     consignes:fm.consignes.value.trim(),notes:fm.notes.value.trim(),cat:ti?'tiers':'perso'};
   if(ti){for(const k of ['donneur','lieuC','lieuL','marchandise','quantite'])o[k]=fm[k].value.trim();Object.assign(o,{client:'',type:'',bottes:'',fourId:'',fourNom:''})}
-  o.chauffeurNom=o.chauffeur?(o.chauffeur===tMe()?tMeNom():tChNom(o.chauffeur)):'';
+  if(o.chauffeur==='_autre'){const n=fm.chauffeurAutre.value.trim();if(!n){$('#tErr').textContent='Il manque le nom du chauffeur.';$('#tErr').hidden=false;return}
+    o.chauffeur='nom:'+n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');o.chauffeurNom=n.charAt(0).toUpperCase()+n.slice(1)}
+  else if(String(o.chauffeur).startsWith('nom:'))o.chauffeurNom=(TR.find(x=>x.chauffeur===o.chauffeur)||{}).chauffeurNom||o.chauffeurNom;
+  else o.chauffeurNom=o.chauffeur?(o.chauffeur===tMe()?tMeNom():tChNom(o.chauffeur)):'';
   if(old&&old.chauffeur!==o.chauffeur)o.envoye='';
   if(ti){}
   else if(four==='_autre'){Object.assign(o,{fourId:'',fourNom:fm.fourAutre.value.trim(),fourCom:'',fourAdr:'',fourTel:'',fourLat:'',fourLon:''})}

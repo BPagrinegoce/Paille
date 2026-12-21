@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21c">
+<meta name="app-version" content="2026-12-21d">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1706,7 +1706,9 @@ async function tSend(ch,L,btn){if(!L||!L.length)return;
   const url=L.every(t=>catOf(t)==='tiers')?'./#t-tiers':'./#t-perso';
   if(!sb){L.forEach(t=>tput({...t,envoye:new Date().toISOString()}));toast('Hors ligne : marqué comme envoyé (pas de notification)');return}
   btn.disabled=true;const old=btn.textContent;btn.textContent='Envoi…';
-  try{const{data,error}=await sb.functions.invoke('notifier',{body:{chauffeur:ch,title,body,url,tag:'transport-'+Date.now()}});
+  try{const args={body:{chauffeur:ch,title,body,url,tag:'transport-'+Date.now()}};
+    let{data,error}=await sb.functions.invoke('Notifier',args);
+    if(error&&/404|not found|Failed to send/i.test(String(error.message||error)))({data,error}=await sb.functions.invoke('notifier',args));
     if(error){let m=error.message||String(error);try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}
       throw new Error(/not found|404|Failed to send/i.test(m)?'la fonction « notifier » n\'est pas encore installée dans Supabase (voir LISEZMOI)':m)}
     const now=new Date().toISOString();for(const t of L)await tput({...t,envoye:now});

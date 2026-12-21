@@ -104,3 +104,8 @@ Colle une fois `vues-lisibles.sql` dans Supabase > SQL Editor > Run. Ensuite Tab
 4. Sur l'iPhone : ouvre l'appli depuis son icône sur l'écran d'accueil > Tableau de bord > « Activer les relances à 8 h ».
 5. Relance l'action en mode `test` : une notification d'essai arrive tout de suite.
 Ensuite c'est automatique, chaque matin à 8 h (heure de Paris), seulement s'il y a des relances du jour ou en retard.
+
+## Rubrique Transport (livraisons des chauffeurs, CMR)
+1. Supabase > SQL Editor > New query : colle `transport.sql`, puis « Run » (crée la table des livraisons et le dossier privé des CMR).
+2. Écran Comptes : coche « Transport » pour chaque chauffeur (et seulement Transport s'il n'a besoin de rien d'autre).
+3. Le chauffeur ouvre l'appli : il arrive directement sur ses livraisons.

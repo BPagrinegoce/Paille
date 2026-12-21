@@ -41,7 +41,7 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 .rub a:hover{border-color:var(--olive);box-shadow:0 2px 10px #0002}
 .rub a b{font:700 30px/1.05 "Barlow Condensed",sans-serif;color:light-dark(var(--green),#eef1e4)}
 .rub a span{color:var(--mute);font-size:15px}
-.rub a.saison{border-top-color:#d6b85c}.rub a.paille{border-top-color:#78843c}.rub a.compost{border-top-color:#6b4f2a}.rub a.admin{border-top-color:#073732}
+.rub a.saison{border-top-color:#d6b85c}.rub a.paille{border-top-color:#78843c}.rub a.compost{border-top-color:#6b4f2a}.rub a.transport{border-top-color:#2f6690}.rub a.admin{border-top-color:#073732}
 nav a.back{color:var(--olivel)}
 .acw{position:relative}
 .newf{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;align-items:end}.newf .w{grid-column:1/-1}#newRub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-height:46px}#newRub label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;white-space:nowrap}#newRub input{width:18px;height:18px;min-height:18px;accent-color:var(--olive)}#genPw{flex:none;padding:0 12px}
@@ -168,6 +168,22 @@ textarea{min-height:110px;resize:vertical}
 .xres input:focus-visible+span{outline:3px solid var(--red)}
 .qd{display:flex;flex-wrap:wrap;gap:6px}
 .hist{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto;font-size:14px}.hist li{padding:5px 0;border-bottom:1px solid var(--line)}.hist b{font-weight:600}
+#tL{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-bottom:22px}
+.tc{background:var(--card);border:1.5px solid var(--line);border-left:7px solid var(--c,#2f6690);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.tc .thd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;text-align:left}
+.tc .thd b{font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.tc .leg{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;font-size:15px}
+.tc .leg small{color:var(--mute);font-size:13px;text-transform:uppercase;letter-spacing:.03em}
+.tc .leg a{min-width:36px;min-height:36px;display:inline-grid;place-items:center;border-radius:8px;border:1.5px solid var(--line);color:inherit;text-decoration:none}
+.tc .mt{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 12px}
+.tc .mt strong{color:var(--ink)}
+.tc .cons{font-size:14px;border-left:3px solid var(--line);padding-left:8px}
+.tc .cmrs{display:flex;flex-wrap:wrap;gap:6px}
+.cmrl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cmrl span{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);border-radius:99px;padding:2px 4px 2px 10px;font-size:14px}
+.cmrl button{min-width:32px;min-height:32px;border:0;background:none;color:inherit;cursor:pointer}
+.tbad{font:600 13px/1 Barlow,sans-serif;padding:5px 8px;border-radius:99px;white-space:nowrap}
+.tbad.todo{background:light-dark(#fdebd3,#4a3313);color:light-dark(#8a4b00,#f5c27a)}.tbad.ok{background:light-dark(#dcefd6,#1f3a1a);color:light-dark(#2f6b1f,#a6d98f)}
 details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif;color:light-dark(var(--green),#eef1e4);padding:6px 0;margin-bottom:10px}
 .casse{background:light-dark(#fde6d6,#3d1f10);border:2.5px solid #E87539;border-radius:12px;padding:14px 18px;margin-bottom:16px}
 .casse h3{font-size:26px;color:light-dark(#a3401a,#f5a77a);margin-bottom:6px}
@@ -233,6 +249,17 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
     <button class="btn p" id="addCV">+ Vente</button>
   </div>
   <div class="scroll"><table class="stack tbl" id="tCM"></table></div>
+</section>
+
+<section class="view" id="v-t-livraisons">
+  <div class="bar"><h2>Livraisons</h2>
+    <select id="tChauf" style="max-width:220px" aria-label="Chauffeur"></select>
+    <select id="tProd" style="max-width:190px" aria-label="Produit"><option value="">Paille et compost</option><option value="paille">Paille</option><option value="compost">Compost</option></select>
+    <button class="btn p" id="addT">+ Livraison</button>
+  </div>
+  <div class="chips" id="tSt" style="margin:-4px 0 12px" aria-label="État des livraisons"></div>
+  <div id="tL"></div>
+  <datalist id="tCliList"></datalist><datalist id="tMatList"><option value="compost"><option value="fumier"><option value="fiente"></datalist>
 </section>
 
 <section class="view" id="v-tableau">
@@ -533,6 +560,32 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
     <button type="button" class="btn" id="histCM">Historique</button>
     <button type="button" class="btn" id="cancelCM">Annuler</button>
     <button class="btn p" value="ok">Enregistrer</button>
+  </div>
+</form></dialog>
+<dialog id="dT" style="width:min(560px,96vw)"><form method="dialog" id="fT" novalidate>
+  <h3 id="dTt" style="font-size:24px">Livraison</h3>
+  <p class="w note" id="dTs" style="margin:-4px 0 0"></p>
+  <label>Date<input name="date" type="date" required></label>
+  <label>Produit<select name="produit"><option value="paille">Paille</option><option value="compost">Compost</option></select></label>
+  <label class="w" id="tChW">Chauffeur<select name="chauffeur"></select></label>
+  <label class="w">Chargement chez (fournisseur)<select name="four" required></select></label>
+  <label class="w" id="tFAW" hidden>Nom du fournisseur<input name="fourAutre" placeholder="Nom et commune"></label>
+  <label class="w">Livré à (client)<input name="client" list="tCliList" required placeholder="Nom du client"></label>
+  <label id="tTyW">Type de paille<select name="typeP"><option value="">—</option><option value="blé">Blé</option><option value="orge">Orge</option><option value="colza">Colza</option><option value="autre">Autre</option></select></label>
+  <label id="tMaW" hidden>Matière<input name="typeC" list="tMatList" placeholder="compost"></label>
+  <label>Poids (t)<input name="poids" type="number" min="0" step="any" inputmode="decimal" placeholder="ex. 24,5"></label>
+  <label id="tBoW">Nombre de bottes<input name="bottes" type="number" min="0" step="1" inputmode="numeric"></label>
+  <div class="w"><p style="margin:0 0 4px;font-weight:600">CMR</p>
+    <label class="btn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">📷 Ajouter une photo ou un PDF<input type="file" id="tFile" accept="image/*,application/pdf" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
+    <div class="cmrl" id="tCmr"></div></div>
+  <label class="w" id="tCoW">Consignes pour le chauffeur<input name="consignes" placeholder="horaires, accès, nombre de camions…"></label>
+  <label class="w">Remarques du chauffeur<input name="notes" placeholder="facultatif"></label>
+  <p class="w note" id="tErr" style="color:#b23a1e;font-weight:600;margin:0" hidden></p>
+  <div class="act">
+    <button type="button" class="btn del" id="delT">Supprimer</button>
+    <button type="button" class="btn" id="cancelT">Annuler</button>
+    <button type="button" class="btn" id="saveT">Enregistrer</button>
+    <button type="button" class="btn p" id="doneT">✓ Livraison faite</button>
   </div>
 </form></dialog>
 <dialog id="dPw"><form method="dialog" id="fPw">
@@ -1281,8 +1334,9 @@ addrAC($('#fF'));addrAC($('#fCT'));
 const RUB={
   saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes.',h:'Saison <span>· parcelles</span>',v:['parcelles']},
   paille:{t:'Achat de paille',s:'Fournisseurs, achats, carte, messages groupés.',h:'Achats de paille <span>· fournisseurs</span>',v:['tableau','carte','fournisseurs','achats','messages']},
-  compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']}};
-const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes',admin:'Comptes'};
+  compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']},
+  transport:{t:'Transport',s:'Livraisons des chauffeurs : chargements, pesées, bottes, CMR.',h:'Transport <span>· livraisons</span>',v:['t-livraisons']}};
+const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-livraisons':'Livraisons',admin:'Comptes'};
 let ME={admin:false,rubriques:Object.keys(RUB),nom:'',email:'',ok:false};
 const can=r=>ME.admin||ME.rubriques.includes(r);
 const myRub=()=>Object.keys(RUB).filter(can);
@@ -1523,6 +1577,129 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
       .subscribe(st=>{if(st==='SUBSCRIBED')load()});
     load();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
+/* ---------- TRANSPORT : livraisons des chauffeurs ---------- */
+let TR=[],TLIEUX=[],TCH=[],tEdit=null,tSt='todo',tFiles=[],tCmr=[],tChSel=null;
+const LKT='paille-transport-v1';
+function tLoadLocal(){try{TR=JSON.parse(localStorage.getItem(LKT)||'[]')}catch(e){TR=[]}
+  TLIEUX=[...F.map(f=>({id:f.id,sorte:'paille',nom:f.nom,commune:f.commune,adresse:f.adresse,tel:f.tel,lat:f.lat,lon:f.lon,role:'fournisseur'})),...CT.map(t=>({id:t.id,sorte:'compost',nom:t.nom,commune:t.commune,adresse:t.adresse,tel:t.tel,lat:t.lat,lon:t.lon,role:t.role||'fournisseur'}))]}
+async function tput(o){if(db){try{await db.doc('transports/'+o.id).set(o)}catch(e){toast("Erreur d'enregistrement : "+(e.message||e))}}
+  else{const i=TR.findIndex(x=>x.id===o.id);i<0?TR.push(o):TR[i]=o;try{localStorage.setItem(LKT,JSON.stringify(TR))}catch(e){}drawT()}}
+async function tdel(id){if(db){try{await db.doc('transports/'+id).delete()}catch(e){toast('Erreur : '+(e.message||e))}}
+  else{TR=TR.filter(x=>x.id!==id);try{localStorage.setItem(LKT,JSON.stringify(TR))}catch(e){}drawT()}}
+async function tLoadRef(){if(!sb)return;
+  const[a,b]=await Promise.all([sb.rpc('transport_lieux'),sb.rpc('transport_chauffeurs')]);
+  if(!a.error)TLIEUX=a.data||[];if(!b.error)TCH=b.data||[];
+  if(a.error&&/transport_lieux|function|schema cache/i.test(a.error.message))setSync('Transport : lance transport.sql dans Supabase (SQL Editor)');
+  drawT()}
+const tMe=()=>ME.id||'local';
+const tMeNom=()=>ME.nom||(ME.email||'').split('@')[0]||'Moi';
+const tChNom=id=>{if(!id)return'Pas attribuée';if(id===tMe())return tMeNom();const c=TCH.find(x=>x.user_id===id);return c?c.nom:'Chauffeur'};
+const tBoss=()=>ME.admin||local;
+const tDay=d=>{if(!d)return'Sans date';const n=Math.round((new Date(d+'T12:00')-new Date(today()+'T12:00'))/864e5);return n===0?"Aujourd'hui":n===1?'Demain':n===-1?'Hier':fmtD(d)};
+const tMap=(lat,lon,adr)=>{const q=isFinite(lat)&&lat!==null&&lat!==''&&isFinite(lon)&&lon!==null&&lon!==''?lat+','+lon:adr;return q?'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(q):''};
+const icoGo='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg>';
+const icoTel='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/></svg>';
+function drawT(){if(!$('#tL'))return;
+  if(tChSel===null)tChSel=tBoss()?'':tMe();
+  const chs=[...new Map([[tMe(),tMeNom()],...TCH.map(c=>[c.user_id,c.nom]),...TR.filter(t=>t.chauffeur).map(t=>[t.chauffeur,t.chauffeurNom||tChNom(t.chauffeur)])])];
+  $('#tChauf').innerHTML=(tBoss()?'<option value="">Tous les chauffeurs</option>':'<option value="">Toutes les livraisons</option>')+chs.map(([id,n])=>`<option value="${esc(id)}" ${tChSel===id?'selected':''}>${id===tMe()?'Mes livraisons':esc(n)}</option>`).join('');
+  $('#tChauf').value=tChSel;
+  const prod=$('#tProd').value;
+  const base=TR.filter(t=>(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod));
+  const n={todo:base.filter(t=>t.statut!=='livre').length,ok:base.filter(t=>t.statut==='livre').length};
+  $('#tSt').innerHTML=[['todo','À faire'],['ok','Livrées']].map(([k,l])=>`<button type="button" class="chip" aria-pressed="${tSt===k}" data-k="${k}">${l} · ${n[k]}</button>`).join('');
+  $('#tSt').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{tSt=b.dataset.k;drawT()});
+  const L=base.filter(t=>tSt==='ok'?t.statut==='livre':t.statut!=='livre').sort((a,b)=>tSt==='ok'?(b.date||'').localeCompare(a.date||''):(a.date||'9').localeCompare(b.date||'9'));
+  $('#tCliList').innerHTML=[...new Set([...TR.map(t=>t.client).filter(Boolean),...TLIEUX.filter(l=>l.sorte==='compost'&&l.role!=='fournisseur').map(l=>l.nom)])].sort().map(c=>`<option value="${esc(c)}">`).join('');
+  $('#tL').innerHTML=L.length?L.slice(0,tSt==='ok'?80:200).map(t=>{const done=t.statut==='livre',late=!done&&t.date&&t.date<today();
+    const go1=tMap(t.fourLat,t.fourLon,[t.fourAdr,t.fourCom].filter(Boolean).join(' ')),go2=tMap(t.cliLat,t.cliLon,t.cliAdr||'');
+    const tel=String(t.fourTel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0].replace(/[^\d+]/g,'');
+    const typ=t.produit==='paille'?'Paille'+(t.type?' '+t.type:''):'Compost'+(t.type&&t.type!=='compost'?' · '+t.type:'');
+    return `<article class="tc" style="--c:${t.produit==='paille'?'#78843c':'#6b4f2a'}" data-id="${esc(t.id)}">
+      <div class="thd"><b>${esc(tDay(t.date))}${late?' <span style="color:#b23a1e">· en retard</span>':''}</b><span class="tbad ${done?'ok':'todo'}">${done?'✓ Livrée':'À faire'}</span></div>
+      <div class="mt"><strong>${esc(typ)}</strong>${tBoss()||tChSel!==tMe()?`<span>🚚 ${esc(t.chauffeurNom||tChNom(t.chauffeur))}</span>`:''}</div>
+      <div class="leg"><small>Charger</small><span><strong>${esc(t.fourNom||'—')}</strong>${t.fourCom?' · '+esc(t.fourCom):''}</span><span style="display:flex;gap:4px">${tel.length>=9?`<a href="tel:${esc(tel)}" aria-label="Appeler ${esc(t.fourNom||'')}" title="Appeler">${icoTel}</a>`:''}${go1?`<a href="${esc(go1)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le chargement" title="Itinéraire">${icoGo}</a>`:''}</span>
+        <small>Livrer</small><span><strong>${esc(t.client||'—')}</strong></span><span>${go2?`<a href="${esc(go2)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le client" title="Itinéraire">${icoGo}</a>`:''}</span></div>
+      ${t.consignes?`<div class="cons">${esc(t.consignes)}</div>`:''}
+      ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(t.cmr||[]).length} CMR</span>${t.livreLe?`<span>livrée le ${esc(fmtD(t.livreLe.slice(0,10)))}</span>`:''}</div>`:''}
+      <button type="button" class="btn ${done?'':'p'} to" style="min-height:44px">${done?'Voir / modifier':'Remplir la livraison'}</button></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
+  $('#tL').querySelectorAll('.tc').forEach(c=>c.querySelector('.to').onclick=()=>openT(c.dataset.id))}
+$('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};$('#tProd').onchange=drawT;
+$('#addT').onclick=()=>openT(null);
+function tFourOpts(prod,cur){const L=TLIEUX.filter(l=>l.sorte===prod&&(prod==='paille'||l.role!=='client')).sort((a,b)=>String(a.nom).localeCompare(String(b.nom)));
+  return '<option value="">— choisir —</option>'+L.map(l=>`<option value="${esc(l.id)}" ${cur===l.id?'selected':''}>${esc(l.nom)}${l.commune?' · '+esc(l.commune):''}</option>`).join('')+`<option value="_autre" ${cur==='_autre'?'selected':''}>Autre (pas dans la liste)…</option>`}
+function tProdUI(){const fm=$('#fT'),p=fm.produit.value;
+  $('#tTyW').hidden=p!=='paille';$('#tBoW').hidden=p!=='paille';$('#tMaW').hidden=p!=='compost';
+  const cur=fm.four.value;fm.four.innerHTML=tFourOpts(p,cur);$('#tFAW').hidden=fm.four.value!=='_autre'}
+function tCmrUI(){$('#tCmr').innerHTML=[...tCmr.map((c,i)=>`<span>📄 <a href="#" data-o="${i}">${esc(c.nom||'CMR '+(i+1))}</a><button type="button" data-x="${i}" aria-label="Retirer ${esc(c.nom||'ce CMR')}">✕</button></span>`),...tFiles.map((f,i)=>`<span>🆕 ${esc(f.name)}<button type="button" data-n="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></span>`)].join('')||'<small class="note">Aucun CMR pour l\'instant.</small>';
+  $('#tCmr').querySelectorAll('[data-o]').forEach(a=>a.onclick=e=>{e.preventDefault();tOpenCmr(tCmr[+a.dataset.o])});
+  $('#tCmr').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{tCmr.splice(+b.dataset.x,1);tCmrUI()});
+  $('#tCmr').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{tFiles.splice(+b.dataset.n,1);tCmrUI()})}
+async function tOpenCmr(c){if(!c||!c.path||!sb){toast('Fichier disponible seulement en ligne');return}const w=window.open('','_blank');
+  const{data,error}=await sb.storage.from('cmr').createSignedUrl(c.path,900);if(error||!data){if(w)w.close();toast('Ouverture impossible : '+(error&&error.message||''));return}
+  if(w)w.location=data.signedUrl;else location.href=data.signedUrl}
+$('#tFile').onchange=e=>{tFiles.push(...e.target.files);e.target.value='';tCmrUI()};
+function openT(id){const t=TR.find(x=>x.id===id),fm=$('#fT');tEdit=id;fm.reset();tFiles=[];tCmr=t?[...(t.cmr||[])]:[];$('#tErr').hidden=true;
+  $('#dTt').textContent=t?(t.statut==='livre'?'Livraison faite':'Livraison à faire'):'Nouvelle livraison';
+  $('#dTs').textContent=t?[tDay(t.date),t.chauffeurNom||tChNom(t.chauffeur)].join(' · '):'';
+  fm.date.value=t?t.date||'':today();fm.produit.value=t?t.produit||'paille':'paille';
+  const chs=[...new Map([[tMe(),tMeNom()],...TCH.map(c=>[c.user_id,c.nom])])];
+  fm.chauffeur.innerHTML='<option value="">Pas encore attribuée</option>'+chs.map(([i,n])=>`<option value="${esc(i)}">${esc(n)}</option>`).join('');
+  fm.chauffeur.value=t?t.chauffeur||'':(tBoss()?'':tMe());fm.chauffeur.disabled=!tBoss();
+  fm.four.innerHTML=tFourOpts(fm.produit.value,'');fm.four.value=t?(t.fourId||(t.fourNom?'_autre':'')):'';
+  if(t&&t.fourId&&fm.four.value!==t.fourId){fm.four.insertAdjacentHTML('afterbegin',`<option value="${esc(t.fourId)}">${esc(t.fourNom||'')}</option>`);fm.four.value=t.fourId}
+  fm.fourAutre.value=t&&!t.fourId?t.fourNom||'':'';
+  fm.client.value=t?t.client||'':'';fm.typeP.value=t&&t.produit==='paille'?t.type||'':'';fm.typeC.value=t&&t.produit==='compost'?t.type||'':'';
+  fm.poids.value=t?t.poids||'':'';fm.bottes.value=t?t.bottes||'':'';fm.consignes.value=t?t.consignes||'':'';fm.notes.value=t?t.notes||'':'';
+  fm.consignes.readOnly=!tBoss()&&!!(t&&t.creePar&&t.creePar!==tMe());
+  tProdUI();tCmrUI();
+  $('#delT').hidden=!t||!(tBoss()||(t.creePar===tMe()&&t.statut!=='livre'));
+  $('#doneT').textContent=t&&t.statut==='livre'?'✓ Enregistrer (livrée)':'✓ Livraison faite';
+  $('#dT').showModal()}
+$('#fT').addEventListener('input',()=>{$('#tErr').hidden=true});
+$('#fT').produit.onchange=()=>{$('#fT').four.value='';tProdUI()};
+$('#fT').four.onchange=()=>{$('#tFAW').hidden=$('#fT').four.value!=='_autre'};
+$('#cancelT').onclick=()=>$('#dT').close();
+async function tShrink(f){if(!/^image\/(jpeg|png|webp)$/.test(f.type))return f;
+  try{const bmp=await createImageBitmap(f);const k=Math.min(1,2000/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));return b&&b.size<f.size?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f}catch(e){return f}}
+async function tUpload(id){const out=[];
+  for(const f0 of tFiles){if(!sb){out.push({nom:f0.name,le:new Date().toISOString(),local:true});continue}
+    const f=await tShrink(f0);const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const path=id+'/'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+ext;
+    const{error}=await sb.storage.from('cmr').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false});
+    if(error)throw new Error('envoi du CMR « '+f0.name+' » : '+error.message);
+    out.push({path,nom:f0.name,type:f.type,le:new Date().toISOString(),par:tMeNom()})}
+  return out}
+async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=tEdit||uid(),p=fm.produit.value;
+  const four=fm.four.value,lieu=TLIEUX.find(l=>l.id===four);
+  const cli=fm.client.value.trim(),cl=TLIEUX.find(l=>l.sorte==='compost'&&l.role!=='fournisseur'&&String(l.nom).toLowerCase()===cli.toLowerCase());
+  const o={...(old||{}),id,date:fm.date.value,produit:p,chauffeur:fm.chauffeur.value||'',client:cli,
+    type:p==='paille'?fm.typeP.value:fm.typeC.value.trim(),poids:fm.poids.value.trim(),bottes:p==='paille'?fm.bottes.value.trim():'',
+    consignes:fm.consignes.value.trim(),notes:fm.notes.value.trim()};
+  o.chauffeurNom=o.chauffeur?(o.chauffeur===tMe()?tMeNom():tChNom(o.chauffeur)):'';
+  if(four==='_autre'){Object.assign(o,{fourId:'',fourNom:fm.fourAutre.value.trim(),fourCom:'',fourAdr:'',fourTel:'',fourLat:'',fourLon:''})}
+  else if(lieu){Object.assign(o,{fourId:lieu.id,fourNom:lieu.nom,fourCom:lieu.commune||'',fourAdr:lieu.adresse||'',fourTel:lieu.tel||'',fourLat:lieu.lat??'',fourLon:lieu.lon??''})}
+  else if(!four){Object.assign(o,{fourId:'',fourNom:''})}
+  if(cl)Object.assign(o,{cliId:cl.id,cliAdr:[cl.adresse,cl.commune].filter(Boolean).join(' '),cliLat:cl.lat??'',cliLon:cl.lon??''});else if(!old||old.client!==cli)Object.assign(o,{cliId:'',cliAdr:'',cliLat:'',cliLon:''});
+  if(!old)o.creePar=tMe();
+  const err=[];if(!o.date)err.push('la date');
+  if(finish){if(!o.fourNom)err.push('le fournisseur');if(!o.client)err.push('le client');if(!o.type)err.push(p==='paille'?'le type de paille':'la matière');
+    if(!(num(o.poids)>0))err.push('le poids');if(p==='paille'&&!(num(o.bottes)>0))err.push('le nombre de bottes');if(!tCmr.length&&!tFiles.length)err.push('au moins un CMR (photo)')}
+  if(err.length){$('#tErr').textContent='Il manque '+err.join(', ')+'.';$('#tErr').hidden=false;return}
+  const bS=$('#saveT'),bD=$('#doneT');bS.disabled=bD.disabled=true;const lbl=bD.textContent;if(tFiles.length)bD.textContent='Envoi des CMR…';
+  try{const up=await tUpload(id);o.cmr=[...tCmr,...up];
+    const gone=(old&&old.cmr||[]).filter(c=>c.path&&!o.cmr.some(x=>x.path===c.path));
+    if(finish&&o.statut!=='livre'){o.statut='livre';o.livreLe=new Date().toISOString();o.livrePar=tMeNom()}else if(!o.statut)o.statut='a_faire';
+    if(!o.chauffeur&&finish){o.chauffeur=tMe();o.chauffeurNom=tMeNom()}
+    $('#dT').close();await tput(o);
+    if(gone.length&&sb)sb.storage.from('cmr').remove(gone.map(c=>c.path)).catch(()=>{});
+    toast(finish?'Livraison enregistrée ✓':old?'Enregistré':'Livraison ajoutée')}
+  catch(e){$('#tErr').textContent='Problème : '+(e.message||e)+'. Vérifie ta connexion et réessaie.';$('#tErr').hidden=false}
+  finally{bS.disabled=bD.disabled=false;bD.textContent=lbl}}
+$('#saveT').onclick=()=>saveT(false);$('#doneT').onclick=()=>saveT(true);
+$('#delT').onclick=()=>{const t=TR.find(x=>x.id===tEdit);if(!t)return;if(!confirm('Supprimer cette livraison ?'))return;$('#dT').close();tdel(t.id);toast('Livraison supprimée',()=>tput(t))};
+
 async function loadMe(){try{const{data:{user}}=await sb.auth.getUser();ME.id=user.id;ME.email=user.email||'';ME.tmp=!!(user.user_metadata&&user.user_metadata.mdp_provisoire);
     const{data,error}=await sb.from('profils').select('admin,rubriques,nom').eq('user_id',user.id).maybeSingle();
     if(error){ME.rubriques=['saison','paille'];ME.admin=false;console.warn('profils',error.message)}
@@ -1533,15 +1710,16 @@ async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);
   const first=!location.hash||location.hash==='#accueil';
   await loadMe();
   if(ME.tmp)askPw();
-  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}
+  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}if(can('transport')){want.add('transports');tLoadRef()}
   const got=new Set();const done=t=>{got.add(t);if(got.size>=want.size)setSync('Enregistré en ligne')};if(!want.size)setSync('');
   if(want.has('fournisseurs'))db.collection('fournisseurs').onSnapshot(s=>{const fst=!F.length;F=s.docs.map(x=>({...x.data(),id:x.id}));render();done('fournisseurs');if(fst)syncAll()},e=>setSync('Erreur de connexion : '+(e.message||e)));
   if(want.has('achats'))db.collection('achats').onSnapshot(s=>{A=s.docs.map(x=>({...x.data(),id:x.id}));render();done('achats')},e=>{});
   if(want.has('parcelles'))db.collection('parcelles').onSnapshot(s=>{P=s.docs.map(x=>({...x.data(),id:x.id}));if(!pLoaded){pLoaded=true;pY=null;pFit=false}drawP();drawD();syncAll();done('parcelles');if(!pFit&&!pSaved&&location.hash==='#parcelles')fitP()},e=>{});
   if(want.has('compost_tiers'))db.collection('compost_tiers').onSnapshot(s=>{CT=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_tiers')},e=>setSync('Compost : lance rubriques.sql dans Supabase'));
+  if(want.has('transports'))db.collection('transports').onSnapshot(s=>{TR=s.docs.map(x=>({...x.data(),id:x.id}));drawT();done('transports')},e=>setSync('Transport : lance transport.sql dans Supabase'));
   if(want.has('compost_mvts'))db.collection('compost_mvts').onSnapshot(s=>{CM=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_mvts')},e=>{});
   const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=RUB[L[0]].v[0];else route()}
-if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();render();cRender();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
+if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();tLoadLocal();render();cRender();drawT();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
 else{
   /* on reste connecté tant qu'on utilise l'appli ; après 7 jours sans l'ouvrir, il faut se reconnecter */
   const IDLE=7*864e5,LA='bp-derniere-activite';

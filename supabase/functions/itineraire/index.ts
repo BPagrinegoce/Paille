@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
     const f = j.features?.[0];
     if (!f) return json({ error: "Aucun trajet trouvé pour ce camion" }, 404);
     const steps = (f.properties?.segments || []).flatMap((s: { steps?: unknown[] }) => s.steps || [])
-      .map((s: { distance: number; way_points: number[]; name?: string }) => ({ d: s.distance, w: s.way_points, n: s.name || "" }));
+      .map((s: { distance: number; duration: number; way_points: number[]; name?: string }) => ({ d: s.distance, t: s.duration, w: s.way_points, n: s.name || "" }));
     return json({ coords: f.geometry.coordinates, steps, km: (f.properties?.summary?.distance || 0) / 1000,
       min: (f.properties?.summary?.duration || 0) / 60, restrictions });
   } catch (e) {

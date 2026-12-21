@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21v">
+<meta name="app-version" content="2026-12-21w">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -45,6 +45,8 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 .rub a.saison{border-top-color:#d6b85c}.rub a.paille{border-top-color:#78843c}.rub a.compost{border-top-color:#6b4f2a}.rub a.transport{border-top-color:#2f6690}.rub a.admin{border-top-color:#073732}
 nav a.back{color:var(--olivel)}
 .acw{position:relative}
+.mpw{display:flex;gap:6px;position:relative}.mpw input{flex:1;min-width:0}.mpb{min-width:46px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
+#mpMap{height:min(60vh,520px);min-height:300px;border-radius:12px;border:1.5px solid var(--line);z-index:0}
 .newf{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;align-items:end}.newf .w{grid-column:1/-1}#newRub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-height:46px}#newRub label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;white-space:nowrap}#newRub input{width:18px;height:18px;min-height:18px;accent-color:var(--olive)}#genPw{flex:none;padding:0 12px}
 .ac{position:absolute;left:0;right:0;top:100%;z-index:50;margin-top:4px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;box-shadow:0 6px 18px #0003;max-height:280px;overflow:auto}
 .ac button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:46px;padding:8px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -448,7 +450,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w">Nom / exploitation<input name="nom" required></label>
   <label>Téléphone<input name="tel" type="tel"></label>
   <label>E-mail<input name="email" type="email"></label>
-  <label class="w acw">Adresse<input name="adresse" placeholder="Commence à taper, puis choisis dans la liste"></label>
+  <label class="w acw">Adresse<span class="mpw"><input name="adresse" placeholder="Commence à taper, puis choisis dans la liste"><button type="button" class="mpb" title="Choisir sur la carte" aria-label="Choisir l'adresse sur la carte">🗺️</button></span></label>
   <label class="acw">Commune<input name="commune"></label>
   <label>Code postal<input name="cp" inputmode="numeric"></label>
   <label class="w"><span>Statut <span id="fStY"></span></span><select name="statut"><option value="vertf">Paille achetée</option><option value="jaune">Peut-être</option><option value="marron">Prospectus laissé</option><option value="bleu">Vu personne</option><option value="orange">Pas intéressé</option><option value="gris">Sans statut</option></select></label>
@@ -575,7 +577,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label>Produits<input name="produit" placeholder="compost, fumier, fientes…" list="cProdList"></label>
   <label>Téléphone<input name="tel" type="tel"></label>
   <label>E-mail<input name="email" type="email"></label>
-  <label class="w acw">Adresse<input name="adresse" placeholder="Commence à taper, puis choisis dans la liste"></label>
+  <label class="w acw">Adresse<span class="mpw"><input name="adresse" placeholder="Commence à taper, puis choisis dans la liste"><button type="button" class="mpb" title="Choisir sur la carte" aria-label="Choisir l'adresse sur la carte">🗺️</button></span></label>
   <label class="acw">Commune<input name="commune"></label>
   <label>Code postal<input name="cp" inputmode="numeric"></label>
   <label>Volume (t)<input name="vol" type="number" min="0" step="any" inputmode="decimal"></label>
@@ -612,10 +614,18 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
     <button class="btn p" value="ok">Enregistrer</button>
   </div>
 </form></dialog>
+<dialog id="dMP" style="width:min(720px,96vw)"><form method="dialog" id="fMP">
+  <h3 style="font-size:24px">Choisir sur la carte</h3>
+  <p class="w note" style="margin:-4px 0 0">Touche la carte à l'endroit voulu (tu peux déplacer l'épingle), puis valide.</p>
+  <div class="w"><div id="mpMap"></div></div>
+  <p class="w" id="mpAdr" style="margin:0;font-weight:600" role="status">Aucun point choisi.</p>
+  <div class="act"><button type="button" class="btn" id="mpSat" style="margin-right:auto">Vue satellite</button><button type="button" class="btn" id="cancelMP">Annuler</button><button type="button" class="btn p" id="okMP" disabled>Valider ce point</button></div>
+</form></dialog>
+
 <dialog id="dS" style="width:min(520px,96vw)"><form method="dialog" id="fS" novalidate>
   <h3 id="dSt" style="font-size:24px">Nouveau lieu de stockage</h3>
   <label class="w">Nom<input name="nom" placeholder="ex. Hangar de la Gare, Tas route de Domfront" autocomplete="off"></label>
-  <label class="w" style="position:relative">Adresse<input name="adresse" placeholder="Commence à taper, puis choisis" autocomplete="off"></label>
+  <label class="w" style="position:relative">Adresse<span class="mpw"><input name="adresse" placeholder="Commence à taper, ou choisis sur la carte" autocomplete="off"><button type="button" class="mpb" title="Choisir sur la carte" aria-label="Choisir l'adresse sur la carte">🗺️</button></span></label>
   <label style="position:relative">Commune<input name="commune" autocomplete="off"></label>
   <label>Code postal<input name="cp" inputmode="numeric" autocomplete="off"></label>
   <label>Capacité (bottes) <small class="note">facultatif</small><input name="capacite" inputmode="numeric" autocomplete="off"></label>
@@ -693,7 +703,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
     <label id="itFromC"><input type="radio" name="from" value="charg"><span>Le chargement</span></label>
     <label><input type="radio" name="from" value="autre"><span>Autre adresse</span></label>
   </fieldset>
-  <div class="w" id="itDepW" hidden><label style="position:relative">Adresse de départ<input name="dep" id="itDep" placeholder="ex. 12 rue de la Gare, Flers" autocomplete="off"></label><div class="chips" id="itRec" style="margin-top:6px"></div></div>
+  <div class="w" id="itDepW" hidden><label style="position:relative">Adresse de départ<span class="mpw"><input name="dep" id="itDep" placeholder="ex. 12 rue de la Gare, Flers" autocomplete="off"><button type="button" class="mpb" id="itMpb" title="Choisir sur la carte" aria-label="Choisir le départ sur la carte">🗺️</button></span></label><div class="chips" id="itRec" style="margin-top:6px"></div></div>
   <div class="w"><button type="button" class="btn p" id="itGo" style="width:100%">Calculer le trajet camion</button></div>
   <p class="w" id="itMsg" style="margin:0;font-weight:600" role="status"></p>
   <div class="w" id="itRes" hidden><div id="itMap"></div>
@@ -1810,6 +1820,31 @@ function openSH(x){const L=SM.filter(m=>m.stockId===x.id).sort((a,b)=>String(b.d
   $('#sH').innerHTML=L.length?L.map(m=>`<li style="display:flex;gap:8px;align-items:flex-start"><span style="flex:1"><b>${esc(fmtD(m.d))}</b> · ${m.sens==='entree'?'➕':'➖'} ${fr(num(m.bottes))} bottes ${esc(sTy(m.type))}${num(m.t)?' · '+fr(num(m.t),2)+' t':''}${m.prevu?' · <i>réservé (livraison à faire)</i>':''}${m.origine?'<br><small class="note">'+esc(m.origine)+'</small>':''}${m.note?'<br><small class="note">'+esc(m.note)+'</small>':''}</span>${m.src==='livraison'?'<small class="note">🚚</small>':`<button type="button" data-x="${esc(m.id)}" aria-label="Supprimer ce mouvement" style="min-width:32px;min-height:32px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:#b23a1e">✕</button>`}</li>`).join(''):'<li class="note">Aucun mouvement pour l\'instant.</li>';
   $('#sH').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const m=SM.find(y=>y.id===b.dataset.x);if(!m||!confirm('Supprimer ce mouvement ?'))return;sDel('stock_mvts',m.id);b.closest('li').remove();toast('Mouvement supprimé',()=>sPut('stock_mvts',m))});
   $('#dSH').showModal()}
+/* ---------- choisir une adresse en touchant la carte ---------- */
+let mpmap=null,mpmk=null,mpRes=null,mpCb=null,mpPlan=null,mpSatL=null,mpSeq=0;
+async function mpAt(ll){const my=++mpSeq;mpRes={lat:+ll.lat.toFixed(5),lon:+ll.lng.toFixed(5),adresse:'',commune:'',cp:'',label:''};$('#okMP').disabled=false;
+  $('#mpAdr').textContent='Point choisi · recherche de l\'adresse…';
+  try{const j=await fetch(`https://api-adresse.data.gouv.fr/reverse/?lon=${mpRes.lon}&lat=${mpRes.lat}&limit=1`).then(r=>r.json());if(my!==mpSeq)return;const f=j.features&&j.features[0];
+    if(f){const p=f.properties,far=(p.distance||0)>250;mpRes.commune=p.city||'';mpRes.cp=p.postcode||'';mpRes.adresse=far||p.type==='municipality'?'':p.name||'';
+      mpRes.label=[mpRes.adresse,mpRes.cp,mpRes.commune].filter(Boolean).join(' ')}}catch(e){}
+  if(my!==mpSeq)return;if(!mpRes.label)mpRes.label=mpRes.lat+', '+mpRes.lon;
+  $('#mpAdr').textContent='📍 '+mpRes.label+(mpRes.adresse?'':' (point exact gardé)')}
+function mapPick(start,cb){mpCb=cb;mpRes=null;$('#okMP').disabled=true;$('#mpAdr').textContent='Aucun point choisi.';$('#dMP').showModal();
+  if(!window.L){$('#mpAdr').textContent='La carte ne peut pas se charger ici.';return}
+  if(!mpmap){mpmap=L.map('mpMap',{zoomSnap:.5,maxZoom:19});mpmap.attributionControl.setPrefix(false);mpPlan=L.tileLayer(PLAN,{maxZoom:19,attribution:'Plan © IGN'}).addTo(mpmap);
+    mpSatL=L.tileLayer(IGN,{maxZoom:19,attribution:'Photo © IGN'});try{gpsCtl(mpmap)}catch(e){}
+    mpmap.on('click',e=>{if(mpmk)mpmk.setLatLng(e.latlng);else{mpmk=L.marker(e.latlng,{draggable:true}).addTo(mpmap);mpmk.on('dragend',()=>mpAt(mpmk.getLatLng()))}mpAt(e.latlng)})}
+  if(mpmk){mpmap.removeLayer(mpmk);mpmk=null}
+  setTimeout(()=>{mpmap.invalidateSize();if(start&&itOk(start.lat)&&itOk(start.lon)){const ll=L.latLng(+start.lat,+start.lon);mpmap.setView(ll,16);mpmk=L.marker(ll,{draggable:true}).addTo(mpmap);mpmk.on('dragend',()=>mpAt(mpmk.getLatLng()));mpAt(ll)}
+    else mpmap.setView([48.75,-0.57],10)},60)}
+$('#mpSat').onclick=()=>{if(!mpmap)return;const sat=mpmap.hasLayer(mpSatL);if(sat){mpmap.removeLayer(mpSatL);mpPlan.addTo(mpmap)}else{mpmap.removeLayer(mpPlan);mpSatL.addTo(mpmap)}$('#mpSat').textContent=sat?'Vue satellite':'Vue plan'};
+$('#cancelMP').onclick=()=>$('#dMP').close();
+$('#okMP').onclick=()=>{if(!mpRes)return;$('#dMP').close();if(mpCb)mpCb(mpRes)};
+/* bouton carte des fiches (fournisseur, compost, stockage) : remplit adresse, commune, code postal et garde le point exact */
+['#fF','#fCT','#fS'].forEach(id=>{const fm=$(id);const b=fm&&fm.querySelector('.mpb');if(!b)return;
+  b.onclick=()=>mapPick(fm._ll,r=>{fm.adresse.value=r.adresse;if(fm.commune)fm.commune.value=r.commune;if(fm.cp)fm.cp.value=r.cp;
+    fm._ll={lat:r.lat,lon:r.lon,adresse:fm.adresse.value,commune:fm.commune?fm.commune.value:'',cp:fm.cp?fm.cp.value:''}})});
+$('#itMpb').onclick=()=>mapPick(itDepLL?{lat:itDepLL.c[1],lon:itDepLL.c[0]}:null,r=>{$('#itDep').value=r.label;itDepLL={l:r.label,c:[r.lon,r.lat]}});
 /* ---------- itinéraire camion : trajet qui évite les ponts bas, ouvert dans Google Maps avec des étapes ---------- */
 let itT=null,itK='l',itmap=null,itlayer=null,itDepLL=null;
 const itRecs=()=>{try{return JSON.parse(localStorage.getItem('pl-departs')||'[]')}catch(e){return[]}};
@@ -1868,6 +1903,9 @@ $('#itGo').onclick=async()=>{const fm=$('#fIT'),msg=$('#itMsg'),h=parseFloat(Str
     const WP=itWay(data),ll=c=>c[1].toFixed(5)+','+c[0].toFixed(5);
     const url='https://www.google.com/maps/dir/?api=1&travelmode=driving'+(fm.from.value!=='gps'?'&origin='+ll(from):'')+'&destination='+ll(to)+(WP.length?'&waypoints='+WP.map(ll).join('%7C'):'');
     $('#itOpen').href=url;$('#itOpen').hidden=false;$('#itRes').hidden=false;
+    /* le calcul poids lourd est bridé vers 80 km/h sur les routes rapides : nos camions roulent à 90, on recalcule ces passages (sans dépasser 90) */
+    const hasT=(data.steps||[]).some(x=>x.t>0),min90=hasT?data.steps.reduce((a,x)=>{const v=x.t>0?x.d/x.t*3.6:0;return a+(v>=70?x.d/(Math.min(90,v*90/80)/3.6):x.t||0)},0)/60:data.min;
+    data.min=min90;
     const hm=m=>m>=60?Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0'):Math.round(m)+' min';
     msg.textContent=`${fr(data.km,0)} km · environ ${hm(data.min)} · camion de ${h.toFixed(2).replace('.',',')} m · ${WP.length} étape${WP.length>1?'s':''} pour Google Maps`;
     if(window.L){if(!itmap){itmap=L.map('itMap',{zoomSnap:.5,maxZoom:18});itmap.attributionControl.setPrefix(false);L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}).addTo(itmap);itlayer=L.featureGroup().addTo(itmap)}

@@ -15,7 +15,10 @@ const json = (o: unknown, status = 200) =>
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
-    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // clé secrète fournie par Supabase (ancienne « service_role » ou nouvelle « sb_secret_… »)
+    let key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!key) { try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); key = (Object.values(k)[0] as string) || ""; } catch (_) { /* rien */ } }
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, key);
     // qui appelle ? (le jeton de connexion de la personne)
     const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: u, error: eu } = await sb.auth.getUser(jwt);

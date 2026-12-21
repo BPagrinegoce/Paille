@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21h">
+<meta name="app-version" content="2026-12-21i">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1667,8 +1667,8 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
         <small>Livrer</small><span><strong>${esc((ti?t.lieuL:t.client)||'—')}</strong></span><span>${g2?`<a href="${esc(g2)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le client" title="Itinéraire">${icoGo}</a>`:''}</span></div>
       ${t.consignes?`<div class="cons">${esc(t.consignes)}</div>`:''}
       ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(n=>n?'📄 1 CMR'+(n>1?' + '+(n-1)+' pesée'+(n>2?'s':''):''):'<span style="color:#b23a1e">sans CMR</span>')((t.cmr||[]).length)}</span></div>`:''}
-      <button type="button" class="btn ${done?'':'p'} to" style="min-height:44px">${done?'Voir / modifier':'Remplir la livraison'}</button></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
-  $('#tL').querySelectorAll('.tc').forEach(c=>c.querySelector('.to').onclick=()=>openT(c.dataset.id))}
+      <div style="display:flex;gap:6px"><button type="button" class="btn ${done?'':'p'} to" style="min-height:44px;flex:1">${done?'Voir / modifier':'Remplir la livraison'}</button>${(t.cmr||[]).some(c=>c.path)?`<button type="button" class="btn dl" style="min-height:44px" title="Télécharger les pièces jointes" aria-label="Télécharger les pièces jointes">⬇ PJ</button>`:''}</div></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
+  $('#tL').querySelectorAll('.tc').forEach(c=>{c.querySelector('.to').onclick=()=>openT(c.dataset.id);const d=c.querySelector('.dl');if(d)d.onclick=()=>tDlAll(TR.find(x=>x.id===c.dataset.id))})}
 $('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};$('#tSai').onchange=e=>{tSai=e.target.value;drawT()};
 /* tableau de bord transport */
 function drawTD(){if(!$('#tdK'))return;const mine=!tBoss();const B=TR.filter(t=>!mine||t.chauffeur===tMe());
@@ -1727,10 +1727,20 @@ function tProdUI(){const fm=$('#fT'),p=fm.produit.value,ti=fm.dataset.cat==='tie
   fm.querySelectorAll('.tPerso').forEach(e=>e.hidden=ti);fm.querySelectorAll('.tTiers').forEach(e=>e.hidden=!ti);
   $('#tTyW').hidden=ti||p!=='paille';$('#tBoW').hidden=ti||p!=='paille';$('#tMaW').hidden=ti||p!=='compost';
   const cur=fm.four.value;fm.four.innerHTML=tFourOpts(p,cur);$('#tFAW').hidden=ti||fm.four.value!=='_autre'}
-function tCmrUI(){$('#tCmr').innerHTML=[...tCmr.map((c,i)=>`<span>📄 <a href="#" data-o="${i}">${esc(c.nom||'CMR '+(i+1))}</a><button type="button" data-x="${i}" aria-label="Retirer ${esc(c.nom||'ce CMR')}">✕</button></span>`),...tFiles.map((f,i)=>`<span>🆕 ${esc(f.name)}<button type="button" data-n="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></span>`)].join('')||'<small class="note">Aucun CMR pour l\'instant.</small>';
+function tCmrUI(){const tt=TR.find(x=>x.id===tEdit)||{};$('#tCmr').innerHTML=[...tCmr.map((c,i)=>`<span>📄 <a href="#" data-o="${i}">${esc(i?'Pesée'+(tCmr.length>2?' '+i:''):'CMR')}</a>${c.path?`<button type="button" data-d="${i}" title="Télécharger" aria-label="Télécharger ${i?'la pesée':'le CMR'}">⬇</button>`:''}<button type="button" data-x="${i}" aria-label="Retirer ${esc(c.nom||'ce document')}">✕</button></span>`),...tFiles.map((f,i)=>`<span>🆕 ${esc(f.name)}<button type="button" data-n="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></span>`)].join('')||'<small class="note">Aucun CMR pour l\'instant.</small>';
   $('#tCmr').querySelectorAll('[data-o]').forEach(a=>a.onclick=e=>{e.preventDefault();tOpenCmr(tCmr[+a.dataset.o])});
   $('#tCmr').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{tCmr.splice(+b.dataset.x,1);tCmrUI()});
+  $('#tCmr').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;tDl(tCmr[i],tDocName(tt,tCmr[i],i))});
   $('#tCmr').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{tFiles.splice(+b.dataset.n,1);tCmrUI()})}
+const tDocName=(t,c,i)=>{const ext=((c.path||c.nom||'').split('.').pop()||'jpg').toLowerCase();const who=(catOf(t)==='tiers'?t.lieuL:t.client)||'livraison';
+  return ((i?'Pesee':'CMR')+' '+(t.date||'')+' '+who).replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim()+(i>1?' '+i:'')+'.'+ext};
+async function tDl(c,name){if(!c||!c.path||!sb){toast('Fichier disponible seulement en ligne');return}
+  const{data,error}=await sb.storage.from('cmr').createSignedUrl(c.path,300,{download:name||c.nom||true});
+  if(error||!data){toast('Téléchargement impossible : '+(error&&error.message||''));return}
+  const a=document.createElement('a');a.href=data.signedUrl;a.download=name||'';document.body.append(a);a.click();a.remove()}
+async function tDlAll(t){const L=(t.cmr||[]).filter(c=>c.path);if(!L.length){toast('Aucune pièce jointe en ligne');return}
+  for(let i=0;i<L.length;i++){await tDl(L[i],tDocName(t,L[i],i));await new Promise(r=>setTimeout(r,700))}
+  toast(L.length+' pièce'+(L.length>1?'s':'')+' jointe'+(L.length>1?'s':'')+' téléchargée'+(L.length>1?'s':''))}
 async function tOpenCmr(c){if(!c||!c.path||!sb){toast('Fichier disponible seulement en ligne');return}const w=window.open('','_blank');
   const{data,error}=await sb.storage.from('cmr').createSignedUrl(c.path,900);if(error||!data){if(w)w.close();toast('Ouverture impossible : '+(error&&error.message||''));return}
   if(w)w.location=data.signedUrl;else location.href=data.signedUrl}

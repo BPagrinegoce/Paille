@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="app-version" content="2026-12-21a">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1348,6 +1349,11 @@ const myRub=()=>Object.keys(RUB).filter(can);
 const rubOf=v=>v==='admin'?'admin':Object.keys(RUB).find(r=>RUB[r].v.includes(v))||'accueil';
 const VIEWS=['accueil','admin',...Object.values(RUB).flatMap(r=>r.v)];
 var tCat='perso';
+/* mise à jour automatique : si une nouvelle version est en ligne, l'appli se recharge toute seule */
+const APPV=(document.querySelector('meta[name=app-version]')||{}).content||'';
+async function checkUpd(){try{const t=await fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'');const m=t.match(/name="app-version" content="([^"]+)"/);
+  if(m&&APPV&&m[1]!==APPV&&!document.querySelector('dialog[open]')){toast('Nouvelle version : mise à jour…');setTimeout(()=>location.replace(location.pathname+'?v='+m[1]+location.hash),800)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpd()});setTimeout(checkUpd,3000);setInterval(checkUpd,10*60*1000);
 function route(){let v=location.hash.slice(1);if(v==='t-livraisons')v='t-perso';if(!VIEWS.includes(v))v='accueil';
   const r=rubOf(v);if(r==='admin'?!ME.admin:r!=='accueil'&&!can(r)){v='accueil'}
   const rr=rubOf(v),R=RUB[rr];

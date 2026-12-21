@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21g">
+<meta name="app-version" content="2026-12-21h">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1666,7 +1666,7 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
       <div class="leg"><small>Charger</small><span><strong>${esc((ti?t.lieuC:t.fourNom)||'—')}</strong>${!ti&&t.fourCom?' · '+esc(t.fourCom):''}</span><span style="display:flex;gap:4px">${!ti&&tel.length>=9?`<a href="tel:${esc(tel)}" aria-label="Appeler ${esc(t.fourNom||'')}" title="Appeler">${icoTel}</a>`:''}${g1?`<a href="${esc(g1)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le chargement" title="Itinéraire">${icoGo}</a>`:''}</span>
         <small>Livrer</small><span><strong>${esc((ti?t.lieuL:t.client)||'—')}</strong></span><span>${g2?`<a href="${esc(g2)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le client" title="Itinéraire">${icoGo}</a>`:''}</span></div>
       ${t.consignes?`<div class="cons">${esc(t.consignes)}</div>`:''}
-      ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(t.cmr||[]).length} CMR</span></div>`:''}
+      ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(n=>n?'📄 1 CMR'+(n>1?' + '+(n-1)+' pesée'+(n>2?'s':''):''):'<span style="color:#b23a1e">sans CMR</span>')((t.cmr||[]).length)}</span></div>`:''}
       <button type="button" class="btn ${done?'':'p'} to" style="min-height:44px">${done?'Voir / modifier':'Remplir la livraison'}</button></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
   $('#tL').querySelectorAll('.tc').forEach(c=>c.querySelector('.to').onclick=()=>openT(c.dataset.id))}
 $('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};$('#tSai').onchange=e=>{tSai=e.target.value;drawT()};

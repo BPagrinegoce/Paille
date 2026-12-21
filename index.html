@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21i">
+<meta name="app-version" content="2026-12-21j">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1614,6 +1614,9 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
 /* ---------- TRANSPORT : livraisons des chauffeurs ---------- */
 let TR=[],TLIEUX=[],TCH=[],tEdit=null,tSt='todo',tFiles=[],tCmr=[],tChSel=null,tSai=null;
 const catOf=t=>t.cat==='tiers'?'tiers':'perso';
+/* saison des livraisons : paille du 1er juin au 31 mai (saison = année de la moisson) ; compost inchangé (septembre à août) */
+const tSaiP=d=>{if(!d)return'';const[y,m]=d.split('-').map(Number);return String(m>=6?y:y-1)};
+const tSaiOf=t=>t.produit==='paille'?tSaiP(t.date):camp(t.date);
 const LKT='paille-transport-v1';
 function tLoadLocal(){try{TR=JSON.parse(localStorage.getItem(LKT)||'[]')}catch(e){TR=[]}
   TLIEUX=[...F.map(f=>({id:f.id,sorte:'paille',nom:f.nom,commune:f.commune,adresse:f.adresse,tel:f.tel,lat:f.lat,lon:f.lon,role:'fournisseur'})),...CT.map(t=>({id:t.id,sorte:'compost',nom:t.nom,commune:t.commune,adresse:t.adresse,tel:t.tel,lat:t.lat,lon:t.lon,role:t.role||'fournisseur'}))]}
@@ -1642,10 +1645,11 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
   const tiers=tCat==='tiers';$('#tH').textContent=tiers?'Autres marchandises':'Paille et compost';
   document.querySelectorAll('#v-t-livraisons .tPerso').forEach(e=>e.hidden=tiers);
   const prod=tiers?'':$('#tProd').value;
-  const SY=[...new Set([camp(today()),...TR.filter(t=>catOf(t)==='perso'&&t.date).map(t=>camp(t.date))])].sort().reverse();
-  if(!tSai||(tSai!=='tout'&&!SY.includes(tSai)))tSai=camp(today());
+  const tNow=prod==='compost'?camp(today()):tSaiP(today());
+  const SY=[...new Set([tNow,...TR.filter(t=>catOf(t)==='perso'&&t.date).map(tSaiOf)])].sort().reverse();
+  if(!tSai||(tSai!=='tout'&&!SY.includes(tSai)))tSai=tNow;
   $('#tSai').innerHTML=SY.map(y=>`<option value="${y}">Saison ${y}</option>`).join('')+'<option value="tout">Toutes les saisons</option>';$('#tSai').value=tSai;
-  const base=TR.filter(t=>catOf(t)===tCat&&(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod)&&(tiers||tSai==='tout'||!t.date||camp(t.date)===tSai));
+  const base=TR.filter(t=>catOf(t)===tCat&&(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod)&&(tiers||tSai==='tout'||!t.date||tSaiOf(t)===tSai));
   const uniq=f=>[...new Set(TR.filter(t=>catOf(t)==='tiers').map(f).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');
   $('#tDonList').innerHTML=uniq(t=>t.donneur);$('#tLieuList').innerHTML=[...new Set(TR.filter(t=>catOf(t)==='tiers').flatMap(t=>[t.lieuC,t.lieuL]).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');$('#tMarList').innerHTML=uniq(t=>t.marchandise);
   const n={todo:base.filter(t=>t.statut!=='livre').length,ok:base.filter(t=>t.statut==='livre').length};

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21t">
+<meta name="app-version" content="2026-12-21u">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1698,7 +1698,7 @@ const itDepToggle=()=>{const on=$('#fIT').from.value==='autre';$('#itDepW').hidd
 $('#itFrom').addEventListener('change',itDepToggle);
 {const inp=$('#itDep'),box=document.createElement('div');box.className='ac';box.hidden=true;box.setAttribute('role','listbox');inp.parentElement.append(box);let tm=null,seq=0;
   inp.addEventListener('input',()=>{itDepLL=null;clearTimeout(tm);const q=inp.value.trim();if(q.length<3){box.hidden=true;return}
-    tm=setTimeout(async()=>{const my=++seq;try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=6&autocomplete=1&q='+encodeURIComponent(q)).then(r=>r.json());if(my!==seq)return;const L=j.features||[];
+    tm=setTimeout(async()=>{const my=++seq;try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=6&autocomplete=1&lat=48.75&lon=-0.57&q='+encodeURIComponent(q)).then(r=>r.json());if(my!==seq)return;const L=j.features||[];
       if(!L.length){box.hidden=true;return}
       box.innerHTML=L.map((f,i)=>`<button type="button" role="option" data-i="${i}"><strong>${esc(f.properties.label)}</strong></button>`).join('');box.hidden=false;
       box.querySelectorAll('button').forEach(b=>b.onpointerdown=e=>{e.preventDefault();const f=L[+b.dataset.i];inp.value=f.properties.label;itDepLL={l:f.properties.label,c:f.geometry.coordinates};box.hidden=true})}catch(e){}},220)});

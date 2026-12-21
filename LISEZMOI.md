@@ -109,3 +109,9 @@ Ensuite c'est automatique, chaque matin à 8 h (heure de Paris), seulement s'il 
 1. Supabase > SQL Editor > New query : colle `transport.sql`, puis « Run » (crée la table des livraisons et le dossier privé des CMR).
 2. Écran Comptes : coche « Transport » pour chaque chauffeur (et seulement Transport s'il n'a besoin de rien d'autre).
 3. Le chauffeur ouvre l'appli : il arrive directement sur ses livraisons.
+
+## Envoi du travail aux chauffeurs (onglet Transport > Attribution)
+Une seule fois : Supabase > **Edge Functions** > **Deploy a new function** > **Via Editor**.
+Nom de la fonction : `notifier`. Remplace tout le code par le contenu de `supabase/functions/notifier/index.ts`, puis **Deploy function**.
+Laisse « Verify JWT » activé. Aucune clé à copier : Supabase les fournit lui-même à la fonction.
+Chaque chauffeur active ensuite les notifications sur son téléphone (bouton « Activer les notifications » dans Transport).

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21b">
+<meta name="app-version" content="2026-12-21c">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -252,10 +252,27 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
   <div class="scroll"><table class="stack tbl" id="tCM"></table></div>
 </section>
 
+<section class="view" id="v-t-tableau">
+  <div class="bar"><h2>Tableau de bord transport</h2><button class="btn s pushBtn" type="button" data-k="transport" hidden>Notifications</button></div>
+  <div class="dk" id="tdK"></div>
+  <div class="dg">
+    <div class="pn"><h3>Aujourd'hui et demain, par chauffeur</h3><div id="tdCh"></div></div>
+    <div class="pn"><h3>Livré ce mois-ci</h3><div id="tdMo"></div><h3 style="margin-top:18px">Dernières livraisons faites</h3><div id="tdLast"></div></div>
+  </div>
+</section>
+
+<section class="view" id="v-t-attrib">
+  <div class="bar"><h2>Attribution</h2><button class="btn p" id="addT2">+ Livraison</button></div>
+  <p class="note" style="margin:-6px 0 12px">Choisis le chauffeur de chaque livraison, puis appuie sur « Envoyer » : il reçoit une notification sur son téléphone avec son travail.</p>
+  <div id="taSend" class="chips" style="margin-bottom:12px"></div>
+  <div class="scroll"><table class="stack tbl" id="taT"></table></div>
+</section>
+
 <section class="view" id="v-t-livraisons">
   <div class="bar"><h2 id="tH">Livraisons</h2>
     <select id="tChauf" style="max-width:220px" aria-label="Chauffeur"></select>
     <select id="tProd" style="max-width:190px" aria-label="Produit" class="tPerso"><option value="">Paille et compost</option><option value="paille">Paille</option><option value="compost">Compost</option></select>
+    <button class="btn s pushBtn" type="button" data-k="transport" hidden>Notifications</button>
     <button class="btn p" id="addT">+ Livraison</button>
   </div>
   <div class="chips" id="tSt" style="margin:-4px 0 12px" aria-label="État des livraisons"></div>
@@ -265,7 +282,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
 
 <section class="view" id="v-tableau">
   <div class="bar"><h2>Tableau de bord</h2><select id="dYear" style="max-width:200px" aria-label="Saison"></select></div>
-  <div class="crm-top"><h3 style="font-size:26px;margin-right:auto;color:light-dark(var(--green),#eef1e4)">Suivi des fournisseurs</h3><input type="search" id="crmQ" placeholder="Chercher un nom, une commune…" aria-label="Chercher un fournisseur"><button class="btn s" type="button" id="pushB" hidden>Notifications</button><button class="btn s" type="button" id="crmNew">+ Fournisseur</button></div>
+  <div class="crm-top"><h3 style="font-size:26px;margin-right:auto;color:light-dark(var(--green),#eef1e4)">Suivi des fournisseurs</h3><input type="search" id="crmQ" placeholder="Chercher un nom, une commune…" aria-label="Chercher un fournisseur"><button class="btn s pushBtn" type="button" id="pushB" data-k="relances" hidden>Notifications</button><button class="btn s" type="button" id="crmNew">+ Fournisseur</button></div>
   <div class="chips" id="crmK" style="margin-bottom:8px" aria-label="Fournisseurs ou prospects"></div>
   <div class="stg" id="crmS" aria-label="Étapes"></div>
   <div class="cards" id="crmL"></div>
@@ -1269,11 +1286,11 @@ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.sta
 let swReg=null;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;pushUI()}).catch(e=>console.warn('sw',e));
 async function pushSub(){if(!swReg)return null;try{return await swReg.pushManager.getSubscription()}catch(e){return null}}
-async function pushUI(){const b=$('#pushB');if(!b)return;if(!sb){b.hidden=true;return}b.hidden=false;
+async function pushUI(){const B=[...document.querySelectorAll('.pushBtn')];if(!B.length)return;if(!sb){B.forEach(b=>b.hidden=true);return}
   const on=pushOK()&&Notification.permission==='granted'&&!!(await pushSub());
-  b.textContent=on?'🔔 Relances à 8 h : activées':'🔕 Activer les relances à 8 h';b.setAttribute('aria-pressed',on)}
+  B.forEach(b=>{b.hidden=false;b.textContent=b.dataset.k==='transport'?(on?'🔔 Notifications : activées':'🔕 Activer les notifications'):(on?'🔔 Relances à 8 h : activées':'🔕 Activer les relances à 8 h');b.setAttribute('aria-pressed',on)})}
 const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
-$('#pushB').onclick=async()=>{
+const pushClick=async()=>{
   if(!pushOK()){toast(isIOS&&!standalone?'Sur iPhone : Safari > Partager > « Sur l\'écran d\'accueil », puis ouvre l\'appli depuis l\'icône et réessaie.':'Ce navigateur ne gère pas les notifications.');return}
   const cur=await pushSub();
   if(cur&&Notification.permission==='granted'){await sb.from('push_abonnements').delete().eq('endpoint',cur.endpoint);await cur.unsubscribe().catch(()=>{});toast('Notifications désactivées sur ce téléphone');pushUI();return}
@@ -1285,9 +1302,10 @@ $('#pushB').onclick=async()=>{
   try{const reg=swReg||await navigator.serviceWorker.ready;
     const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
     const{error:e2}=await sb.from('push_abonnements').upsert({endpoint:sub.endpoint,sub:sub.toJSON()});
-    if(e2)throw e2;toast('C\'est bon : tu recevras tes relances chaque matin à 8 h');
+    if(e2)throw e2;toast('C\'est bon : les notifications sont activées sur ce téléphone');
   }catch(e){toast('Activation impossible : '+(e.message||e))}
   pushUI()};
+document.querySelectorAll('.pushBtn').forEach(b=>b.onclick=pushClick);
 let xF=null;
 function openX(f){xF=f;const fm=$('#fX');fm.reset();$('#dXt').textContent=f.nom;
   $('#dXs').textContent=['Statut '+dY+' : '+STATUTS[stY(f,dY)].l,'dernier contact '+ago(f.contact)].join(' · ');
@@ -1341,8 +1359,8 @@ const RUB={
   saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes.',h:'Saison <span>· parcelles</span>',v:['parcelles']},
   paille:{t:'Achat de paille',s:'Fournisseurs, achats, carte, messages groupés.',h:'Achats de paille <span>· fournisseurs</span>',v:['tableau','carte','fournisseurs','achats','messages']},
   compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']},
-  transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, autres marchandises, CMR.',h:'Transport <span>· livraisons</span>',v:['t-perso','t-tiers']}};
-const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-perso':'Paille et compost','t-tiers':'Autres marchandises',admin:'Comptes'};
+  transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, autres marchandises, CMR.',h:'Transport <span>· livraisons</span>',v:['t-tableau','t-attrib','t-perso','t-tiers']}};
+const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-tableau':'Tableau de bord','t-attrib':'Attribution','t-perso':'Paille et compost','t-tiers':'Autres marchandises',admin:'Comptes'};
 let ME={admin:false,rubriques:Object.keys(RUB),nom:'',email:'',ok:false};
 const can=r=>ME.admin||ME.rubriques.includes(r);
 const myRub=()=>Object.keys(RUB).filter(can);
@@ -1356,13 +1374,15 @@ async function checkUpd(){try{const t=await fetch('index.html?v='+Date.now(),{ca
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpd()});setTimeout(checkUpd,3000);setInterval(checkUpd,10*60*1000);
 function route(){let v=location.hash.slice(1);if(v==='t-livraisons')v='t-perso';if(!VIEWS.includes(v))v='accueil';
   const r=rubOf(v);if(r==='admin'?!ME.admin:r!=='accueil'&&!can(r)){v='accueil'}
+  if(v==='t-attrib'&&!(ME.admin||local))v='t-perso';
   const rr=rubOf(v),R=RUB[rr];
   const vid=v==='t-perso'||v==='t-tiers'?'t-livraisons':v;document.querySelectorAll('section.view').forEach(el=>el.classList.toggle('on',el.id==='v-'+vid));
   if(vid==='t-livraisons'){tCat=v==='t-tiers'?'tiers':'perso';try{drawT()}catch(e){}}
+  if(v==='t-tableau'||v==='t-attrib'){try{drawT()}catch(e){}}
   $('#kpis').hidden=rr!=='paille';
   $('#hT').innerHTML=R?R.h:rr==='admin'?'Administration <span>· comptes</span>':'BP Agri Négoce <span>· accueil</span>';
   const many=myRub().length>1||ME.admin;
-  const tabs=R?R.v:rr==='admin'?['admin']:[];
+  const tabs=(R?R.v:rr==='admin'?['admin']:[]).filter(x=>x!=='t-attrib'||ME.admin||local);
   $('#nav').innerHTML=(rr!=='accueil'&&many?'<a href="#accueil" class="back">← Rubriques</a>':'')+tabs.map(x=>`<a href="#${x}" data-v="${x}"${x===v?' aria-current="page"':''}>${esc(VN[x])}</a>`).join('');
   document.title=(R?R.t:'BP Agri Négoce')+' · BP Agri Négoce';
   if(v==='accueil')drawAcc();
@@ -1613,7 +1633,7 @@ const tDay=d=>{if(!d)return'Sans date';const n=Math.round((new Date(d+'T12:00')-
 const tMap=(lat,lon,adr)=>{const q=isFinite(lat)&&lat!==null&&lat!==''&&isFinite(lon)&&lon!==null&&lon!==''?lat+','+lon:adr;return q?'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(q):''};
 const icoGo='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg>';
 const icoTel='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/></svg>';
-function drawT(){if(!$('#tL'))return;
+function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn(e)}
   if(tChSel===null)tChSel=tBoss()?'':tMe();
   const chs=[...new Map([[tMe(),tMeNom()],...TCH.map(c=>[c.user_id,c.nom]),...TR.filter(t=>t.chauffeur).map(t=>[t.chauffeur,t.chauffeurNom||tChNom(t.chauffeur)])])];
   $('#tChauf').innerHTML=(tBoss()?'<option value="">Tous les chauffeurs</option>':'<option value="">Toutes les livraisons</option>')+chs.map(([id,n])=>`<option value="${esc(id)}" ${tChSel===id?'selected':''}>${id===tMe()?'Mes livraisons':esc(n)}</option>`).join('');
@@ -1645,7 +1665,55 @@ function drawT(){if(!$('#tL'))return;
       ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(t.cmr||[]).length} CMR</span>${t.livreLe?`<span>livrée le ${esc(fmtD(t.livreLe.slice(0,10)))}</span>`:''}</div>`:''}
       <button type="button" class="btn ${done?'':'p'} to" style="min-height:44px">${done?'Voir / modifier':'Remplir la livraison'}</button></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
   $('#tL').querySelectorAll('.tc').forEach(c=>c.querySelector('.to').onclick=()=>openT(c.dataset.id))}
-$('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};$('#tProd').onchange=drawT;
+$('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};
+/* tableau de bord transport */
+function drawTD(){if(!$('#tdK'))return;const mine=!tBoss();const B=TR.filter(t=>!mine||t.chauffeur===tMe());
+  const td=today(),tm=(()=>{const d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+  const wk=(()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+  const todo=B.filter(t=>t.statut!=='livre'),done=B.filter(t=>t.statut==='livre');
+  const dLiv=t=>(t.livreLe||'').slice(0,10)||t.date||'';
+  const K=[[String(todo.filter(t=>t.date===td).length),"à faire aujourd'hui"],[String(todo.filter(t=>t.date&&t.date<td).length),'en retard'],
+    ...(mine?[]:[[String(todo.filter(t=>!t.chauffeur).length),'pas attribuées'],[String(todo.filter(t=>t.chauffeur&&!t.envoye).length),'pas encore envoyées']]),
+    [String(done.filter(t=>dLiv(t)>=wk).length),'livrées cette semaine'],[fr(done.filter(t=>dLiv(t)>=wk).reduce((s,t)=>s+num(t.poids),0),1)+' t','transportées cette semaine']];
+  $('#tdK').innerHTML=K.map(([b,l],i)=>`<div class="kpi"${i===1&&b!=='0'?' style="border-color:#b23a1e"':''}><b>${esc(b)}</b><span>${esc(l)}</span></div>`).join('');
+  const chs=[...new Map([...TCH.map(c=>[c.user_id,c.nom]),...todo.filter(t=>t.chauffeur).map(t=>[t.chauffeur,t.chauffeurNom||tChNom(t.chauffeur)])])].filter(([id])=>!mine||id===tMe());
+  const rows=[...chs.map(([id,n])=>[n,todo.filter(t=>t.chauffeur===id&&t.date===td).length,todo.filter(t=>t.chauffeur===id&&t.date===tm).length,todo.filter(t=>t.chauffeur===id&&t.date&&t.date<td).length]),...(mine?[]:[['Pas attribuées',todo.filter(t=>!t.chauffeur&&t.date===td).length,todo.filter(t=>!t.chauffeur&&t.date===tm).length,todo.filter(t=>!t.chauffeur&&t.date&&t.date<td).length]])];
+  $('#tdCh').innerHTML=rows.length?`<table class="tbl"><thead><tr><th>Chauffeur</th><th class="n">Aujourd'hui</th><th class="n">Demain</th><th class="n">En retard</th></tr></thead><tbody>${rows.map(r=>`<tr><td><strong>${esc(r[0])}</strong></td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n"${r[3]?' style="color:#b23a1e;font-weight:700"':''}>${r[3]}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Aucun chauffeur pour l\'instant : coche « Transport » dans Comptes.</div>';
+  const mo=td.slice(0,7),DM=done.filter(t=>dLiv(t).slice(0,7)===mo);const grp=[['Paille',t=>catOf(t)==='perso'&&t.produit==='paille'],['Compost',t=>catOf(t)==='perso'&&t.produit==='compost'],['Autres marchandises',t=>catOf(t)==='tiers']];
+  $('#tdMo').innerHTML=`<table class="tbl"><tbody>${grp.map(([l,f])=>{const g=DM.filter(f);return `<tr><td>${l}</td><td class="n">${g.length} livraison${g.length>1?'s':''}</td><td class="n"><strong>${fr(g.reduce((s,t)=>s+num(t.poids),0),1)} t</strong></td></tr>`}).join('')}<tr><td><strong>Bottes de paille</strong></td><td></td><td class="n"><strong>${fr(DM.reduce((s,t)=>s+num(t.bottes),0),0)}</strong></td></tr></tbody></table>`;
+  const last=done.slice().sort((a,b)=>(b.livreLe||b.date||'').localeCompare(a.livreLe||a.date||'')).slice(0,6);
+  $('#tdLast').innerHTML=last.length?last.map(t=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:15px"><strong>${esc(fmtD(dLiv(t)))}</strong> · ${esc(catOf(t)==='tiers'?(t.marchandise||'Marchandise'):(t.produit==='paille'?'Paille':'Compost'))} · ${esc((catOf(t)==='tiers'?t.lieuC:t.fourNom)||'?')} → ${esc((catOf(t)==='tiers'?t.lieuL:t.client)||'?')} · ${fr(num(t.poids),1)} t${(t.cmr||[]).length?' · 📄 CMR':' · <span style="color:#b23a1e">sans CMR</span>'}${tBoss()&&t.chauffeurNom?' · 🚚 '+esc(t.chauffeurNom):''}</div>`).join(''):'<div class="empty">Aucune livraison faite pour l\'instant.</div>'}
+/* attribution : choisir le chauffeur puis envoyer */
+const tLbl=t=>catOf(t)==='tiers'?`${t.marchandise||'Marchandise'} · ${t.lieuC||'?'} → ${t.lieuL||'?'}`:`${t.produit==='paille'?'Paille':'Compost'}${t.type?' '+t.type:''} · ${t.fourNom||'?'} → ${t.client||'?'}`;
+function drawTA(){if(!$('#taT')||!tBoss())return;
+  const L=TR.filter(t=>t.statut!=='livre').sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
+  const chs=[...new Map([[tMe(),tMeNom()],...TCH.map(c=>[c.user_id,c.nom])])];
+  const opt=t=>'<option value="">— choisir —</option>'+chs.map(([i,n])=>`<option value="${esc(i)}" ${t.chauffeur===i?'selected':''}>${esc(n)}</option>`).join('');
+  $('#taT').innerHTML='<thead><tr><th>Date</th><th>Livraison</th><th>Chauffeur</th><th>Envoi</th></tr></thead><tbody>'+(L.length?L.map(t=>`<tr data-id="${esc(t.id)}"><td><strong>${esc(tDay(t.date))}</strong>${t.date&&t.date<today()?'<br><small style="color:#b23a1e">en retard</small>':''}</td>
+    <td><a href="#" class="taO" style="color:inherit;font-weight:600">${esc(tLbl(t))}</a>${t.consignes?'<br><small class="note">'+esc(t.consignes)+'</small>':''}</td>
+    <td><select class="taC" aria-label="Chauffeur">${opt(t)}</select></td>
+    <td>${!t.chauffeur?'<small class="note">—</small>':t.envoye?`<small class="note">✓ envoyée le ${esc(new Date(t.envoye).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}))}</small>`:'<small style="color:#8a4b00;font-weight:600">à envoyer</small>'}</td></tr>`).join(''):'<tr><td colspan="4"><div class="empty">Aucune livraison à attribuer. Crée-en une avec « + Livraison ».</div></td></tr>')+'</tbody>';
+  $('#taT').querySelectorAll('tr[data-id]').forEach(r=>{const t=TR.find(x=>x.id===r.dataset.id);
+    r.querySelector('.taO').onclick=e=>{e.preventDefault();openT(t.id)};
+    r.querySelector('.taC').onchange=e=>{const v=e.target.value;tput({...t,chauffeur:v,chauffeurNom:v?(v===tMe()?tMeNom():tChNom(v)):'',envoye:''})}});
+  const per=new Map();L.filter(t=>t.chauffeur&&!t.envoye).forEach(t=>{if(!per.has(t.chauffeur))per.set(t.chauffeur,[]);per.get(t.chauffeur).push(t)});
+  $('#taSend').innerHTML=per.size?[...per].map(([id,l])=>`<button type="button" class="btn p" data-c="${esc(id)}">📲 Envoyer à ${esc(tChNom(id))} (${l.length})</button>`).join(''):'<span class="note">Rien à envoyer : tout est attribué et envoyé.</span>';
+  $('#taSend').querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>tSend(b.dataset.c,per.get(b.dataset.c),b))}
+async function tSend(ch,L,btn){if(!L||!L.length)return;
+  const lines=L.slice(0,4).map(t=>`${tDay(t.date)} : ${tLbl(t)}`);
+  const body=lines.join('\n')+(L.length>4?`\n+ ${L.length-4} autre${L.length-4>1?'s':''}`:'');
+  const title=`🚚 ${L.length} livraison${L.length>1?'s':''} pour toi`;
+  const url=L.every(t=>catOf(t)==='tiers')?'./#t-tiers':'./#t-perso';
+  if(!sb){L.forEach(t=>tput({...t,envoye:new Date().toISOString()}));toast('Hors ligne : marqué comme envoyé (pas de notification)');return}
+  btn.disabled=true;const old=btn.textContent;btn.textContent='Envoi…';
+  try{const{data,error}=await sb.functions.invoke('notifier',{body:{chauffeur:ch,title,body,url,tag:'transport-'+Date.now()}});
+    if(error){let m=error.message||String(error);try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}
+      throw new Error(/not found|404|Failed to send/i.test(m)?'la fonction « notifier » n\'est pas encore installée dans Supabase (voir LISEZMOI)':m)}
+    const now=new Date().toISOString();for(const t of L)await tput({...t,envoye:now});
+    toast(data.sent?`Envoyé à ${tChNom(ch)} ✓ (${data.sent} téléphone${data.sent>1?'s':''})`:`Attribué à ${tChNom(ch)}, mais il n'a pas activé les notifications sur son téléphone`)}
+  catch(e){toast('Envoi impossible : '+(e.message||e))}
+  finally{btn.disabled=false;btn.textContent=old}}
+$('#addT2').onclick=()=>{tCat='perso';openT(null)};$('#tProd').onchange=drawT;
 $('#addT').onclick=()=>openT(null);
 function tFourOpts(prod,cur){const L=TLIEUX.filter(l=>l.sorte===prod&&(prod==='paille'||l.role!=='client')).sort((a,b)=>String(a.nom).localeCompare(String(b.nom)));
   return '<option value="">— choisir —</option>'+L.map(l=>`<option value="${esc(l.id)}" ${cur===l.id?'selected':''}>${esc(l.nom)}${l.commune?' · '+esc(l.commune):''}</option>`).join('')+`<option value="_autre" ${cur==='_autre'?'selected':''}>Autre (pas dans la liste)…</option>`}
@@ -1702,6 +1770,7 @@ async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=t
     consignes:fm.consignes.value.trim(),notes:fm.notes.value.trim(),cat:ti?'tiers':'perso'};
   if(ti){for(const k of ['donneur','lieuC','lieuL','marchandise','quantite'])o[k]=fm[k].value.trim();Object.assign(o,{client:'',type:'',bottes:'',fourId:'',fourNom:''})}
   o.chauffeurNom=o.chauffeur?(o.chauffeur===tMe()?tMeNom():tChNom(o.chauffeur)):'';
+  if(old&&old.chauffeur!==o.chauffeur)o.envoye='';
   if(ti){}
   else if(four==='_autre'){Object.assign(o,{fourId:'',fourNom:fm.fourAutre.value.trim(),fourCom:'',fourAdr:'',fourTel:'',fourLat:'',fourLon:''})}
   else if(lieu){Object.assign(o,{fourId:lieu.id,fourNom:lieu.nom,fourCom:lieu.commune||'',fourAdr:lieu.adresse||'',fourTel:lieu.tel||'',fourLat:lieu.lat??'',fourLon:lieu.lon??''})}
@@ -1745,7 +1814,7 @@ async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);
   if(want.has('compost_tiers'))db.collection('compost_tiers').onSnapshot(s=>{CT=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_tiers')},e=>setSync('Compost : lance rubriques.sql dans Supabase'));
   if(want.has('transports'))db.collection('transports').onSnapshot(s=>{TR=s.docs.map(x=>({...x.data(),id:x.id}));drawT();done('transports')},e=>setSync('Transport : lance transport.sql dans Supabase'));
   if(want.has('compost_mvts'))db.collection('compost_mvts').onSnapshot(s=>{CM=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_mvts')},e=>{});
-  const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=RUB[L[0]].v[0];else route()}
+  const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=L[0]==='transport'?'t-perso':RUB[L[0]].v[0];else route()}
 if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();tLoadLocal();render();cRender();drawT();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
 else{
   /* on reste connecté tant qu'on utilise l'appli ; après 7 jours sans l'ouvrir, il faut se reconnecter */

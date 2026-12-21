@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21s">
+<meta name="app-version" content="2026-12-21t">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -2058,7 +2058,7 @@ async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=t
   else if(four==='_autre'){Object.assign(o,{fourId:'',fourNom:fm.fourAutre.value.trim(),fourCom:'',fourAdr:'',fourTel:'',fourLat:'',fourLon:''})}
   else if(lieu){Object.assign(o,{fourId:lieu.id,fourNom:lieu.nom,fourCom:lieu.commune||'',fourAdr:lieu.adresse||'',fourTel:lieu.tel||'',fourLat:lieu.lat??'',fourLon:lieu.lon??''})}
   else if(!four){Object.assign(o,{fourId:'',fourNom:''})}
-  if(ti){}else if(cl)Object.assign(o,{cliId:cl.id,cliAdr:[cl.adresse,cl.commune].filter(Boolean).join(' '),cliLat:cl.lat??'',cliLon:cl.lon??''});else if(!old||old.client!==cli)Object.assign(o,{cliId:'',cliAdr:'',cliLat:'',cliLon:''});
+  if(ti){}else if(cl)Object.assign(o,{cliId:cl.id,cliAdr:[cl.adresse,cl.commune].filter(Boolean).join(' '),cliLat:cl.lat??'',cliLon:cl.lon??''});else if(!old||old.client!==cli){const p=cli&&TR.find(x=>x.id!==o.id&&x.client===cli&&x.cliAdr);Object.assign(o,p?{cliId:'',cliAdr:p.cliAdr,cliLat:p.cliLat??'',cliLon:p.cliLon??''}:{cliId:'',cliAdr:'',cliLat:'',cliLon:''})}
   if(!old)o.creePar=tMe();
   const err=[];if(!o.date)err.push('la date');
   if(finish&&ti){if(!o.donneur)err.push('le client');if(!o.lieuC)err.push('le lieu de chargement');if(!o.lieuL)err.push('le lieu de livraison');if(!o.marchandise)err.push('la marchandise');

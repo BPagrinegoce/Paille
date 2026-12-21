@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21j">
+<meta name="app-version" content="2026-12-21k">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -274,6 +274,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
     <select id="tSai" style="max-width:170px" aria-label="Saison" class="tPerso"></select>
     <select id="tProd" style="max-width:190px" aria-label="Produit" class="tPerso"><option value="">Paille et compost</option><option value="paille">Paille</option><option value="compost">Compost</option></select>
     <button class="btn s pushBtn" type="button" data-k="transport" hidden>Notifications</button>
+    <button class="btn admonly" type="button" id="zipT" title="Télécharger toutes les pièces jointes de la liste, triées en dossiers CMR et Pesées">⬇ Toutes les PJ</button>
     <button class="btn p" id="addT">+ Livraison</button>
   </div>
   <div class="chips" id="tSt" style="margin:-4px 0 12px" aria-label="État des livraisons"></div>
@@ -1612,7 +1613,7 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
     load();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
 /* ---------- TRANSPORT : livraisons des chauffeurs ---------- */
-let TR=[],TLIEUX=[],TCH=[],tEdit=null,tSt='todo',tFiles=[],tCmr=[],tChSel=null,tSai=null;
+let tBase=[],TR=[],TLIEUX=[],TCH=[],tEdit=null,tSt='todo',tFiles=[],tCmr=[],tChSel=null,tSai=null;
 const catOf=t=>t.cat==='tiers'?'tiers':'perso';
 /* saison des livraisons : paille du 1er juin au 31 mai (saison = année de la moisson) ; compost inchangé (septembre à août) */
 const tSaiP=d=>{if(!d)return'';const[y,m]=d.split('-').map(Number);return String(m>=6?y:y-1)};
@@ -1649,7 +1650,7 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
   const SY=[...new Set([tNow,...TR.filter(t=>catOf(t)==='perso'&&t.date).map(tSaiOf)])].sort().reverse();
   if(!tSai||(tSai!=='tout'&&!SY.includes(tSai)))tSai=tNow;
   $('#tSai').innerHTML=SY.map(y=>`<option value="${y}">Saison ${y}</option>`).join('')+'<option value="tout">Toutes les saisons</option>';$('#tSai').value=tSai;
-  const base=TR.filter(t=>catOf(t)===tCat&&(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod)&&(tiers||tSai==='tout'||!t.date||tSaiOf(t)===tSai));
+  const base=tBase=TR.filter(t=>catOf(t)===tCat&&(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod)&&(tiers||tSai==='tout'||!t.date||tSaiOf(t)===tSai));
   const uniq=f=>[...new Set(TR.filter(t=>catOf(t)==='tiers').map(f).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');
   $('#tDonList').innerHTML=uniq(t=>t.donneur);$('#tLieuList').innerHTML=[...new Set(TR.filter(t=>catOf(t)==='tiers').flatMap(t=>[t.lieuC,t.lieuL]).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');$('#tMarList').innerHTML=uniq(t=>t.marchandise);
   const n={todo:base.filter(t=>t.statut!=='livre').length,ok:base.filter(t=>t.statut==='livre').length};
@@ -1724,7 +1725,7 @@ async function tSend(ch,L,btn){if(!L||!L.length)return;
   catch(e){toast('Envoi impossible : '+(e.message||e))}
   finally{btn.disabled=false;btn.textContent=old}}
 $('#addT2').onclick=()=>{tCat='perso';openT(null)};$('#tProd').onchange=drawT;
-$('#addT').onclick=()=>openT(null);
+$('#addT').onclick=()=>openT(null);$('#zipT').onclick=e=>tZipAll(e.currentTarget);
 function tFourOpts(prod,cur){const L=TLIEUX.filter(l=>l.sorte===prod&&(prod==='paille'||l.role!=='client')).sort((a,b)=>String(a.nom).localeCompare(String(b.nom)));
   return '<option value="">— choisir —</option>'+L.map(l=>`<option value="${esc(l.id)}" ${cur===l.id?'selected':''}>${esc(l.nom)}${l.commune?' · '+esc(l.commune):''}</option>`).join('')+`<option value="_autre" ${cur==='_autre'?'selected':''}>Autre (pas dans la liste)…</option>`}
 function tProdUI(){const fm=$('#fT'),p=fm.produit.value,ti=fm.dataset.cat==='tiers';
@@ -1745,6 +1746,24 @@ async function tDl(c,name){if(!c||!c.path||!sb){toast('Fichier disponible seulem
 async function tDlAll(t){const L=(t.cmr||[]).filter(c=>c.path);if(!L.length){toast('Aucune pièce jointe en ligne');return}
   for(let i=0;i<L.length;i++){await tDl(L[i],tDocName(t,L[i],i));await new Promise(r=>setTimeout(r,700))}
   toast(L.length+' pièce'+(L.length>1?'s':'')+' jointe'+(L.length>1?'s':'')+' téléchargée'+(L.length>1?'s':''))}
+/* admin : toutes les pièces jointes de la liste affichée, dans un .zip trié en dossiers CMR / Pesées */
+const loadZip=()=>window.JSZip?Promise.resolve(window.JSZip):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=()=>ok(window.JSZip);s.onerror=ko;document.head.append(s)});
+async function tZipAll(btn){if(!document.body.classList.contains('isadm'))return;if(!sb){toast('Disponible seulement en ligne');return}
+  const items=[];tBase.forEach(t=>(t.cmr||[]).forEach((c,i)=>{if(c.path)items.push([t,c,i])}));
+  if(!items.length){toast('Aucune pièce jointe dans cette liste');return}
+  const old=btn.textContent;btn.disabled=true;
+  try{const JSZip=await loadZip();const z=new JSZip();const used=new Set();let n=0,ko=0;
+    for(const[t,c,i]of items){btn.textContent=`⬇ ${++n}/${items.length}…`;
+      const dir=i?'Pesées':'CMR';let nm=tDocName(t,c,i).replace(/^(CMR|Pesee) /,''),f=dir+'/'+nm,k=2;
+      while(used.has(f)){f=dir+'/'+nm.replace(/(\.\w+)$/,` (${k++})$1`)}used.add(f);
+      const{data,error}=await sb.storage.from('cmr').download(c.path);if(error||!data){ko++;continue}z.file(f,data)}
+    btn.textContent='⬇ Compression…';
+    const blob=await z.generateAsync({type:'blob'});
+    const lbl=(tCat==='tiers'?'Autres marchandises':'Paille et compost')+(tCat==='tiers'||tSai==='tout'?'':' saison '+tSai);
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Pièces jointes '+lbl+'.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    toast(`${items.length-ko} pièce${items.length-ko>1?'s':''} jointe${items.length-ko>1?'s':''} dans le .zip`+(ko?` (${ko} introuvable${ko>1?'s':''})`:''))}
+  catch(e){toast('Téléchargement impossible : '+(e.message||e))}
+  finally{btn.disabled=false;btn.textContent=old}}
 async function tOpenCmr(c){if(!c||!c.path||!sb){toast('Fichier disponible seulement en ligne');return}const w=window.open('','_blank');
   const{data,error}=await sb.storage.from('cmr').createSignedUrl(c.path,900);if(error||!data){if(w)w.close();toast('Ouverture impossible : '+(error&&error.message||''));return}
   if(w)w.location=data.signedUrl;else location.href=data.signedUrl}

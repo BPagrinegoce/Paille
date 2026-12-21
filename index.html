@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21d">
+<meta name="app-version" content="2026-12-21e">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -271,6 +271,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
 <section class="view" id="v-t-livraisons">
   <div class="bar"><h2 id="tH">Livraisons</h2>
     <select id="tChauf" style="max-width:220px" aria-label="Chauffeur"></select>
+    <select id="tSai" style="max-width:170px" aria-label="Saison" class="tPerso"></select>
     <select id="tProd" style="max-width:190px" aria-label="Produit" class="tPerso"><option value="">Paille et compost</option><option value="paille">Paille</option><option value="compost">Compost</option></select>
     <button class="btn s pushBtn" type="button" data-k="transport" hidden>Notifications</button>
     <button class="btn p" id="addT">+ Livraison</button>
@@ -1611,7 +1612,7 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
     load();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
 /* ---------- TRANSPORT : livraisons des chauffeurs ---------- */
-let TR=[],TLIEUX=[],TCH=[],tEdit=null,tSt='todo',tFiles=[],tCmr=[],tChSel=null;
+let TR=[],TLIEUX=[],TCH=[],tEdit=null,tSt='todo',tFiles=[],tCmr=[],tChSel=null,tSai=null;
 const catOf=t=>t.cat==='tiers'?'tiers':'perso';
 const LKT='paille-transport-v1';
 function tLoadLocal(){try{TR=JSON.parse(localStorage.getItem(LKT)||'[]')}catch(e){TR=[]}
@@ -1641,7 +1642,10 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
   const tiers=tCat==='tiers';$('#tH').textContent=tiers?'Autres marchandises':'Paille et compost';
   document.querySelectorAll('#v-t-livraisons .tPerso').forEach(e=>e.hidden=tiers);
   const prod=tiers?'':$('#tProd').value;
-  const base=TR.filter(t=>catOf(t)===tCat&&(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod));
+  const SY=[...new Set([camp(today()),...TR.filter(t=>catOf(t)==='perso'&&t.date).map(t=>camp(t.date))])].sort().reverse();
+  if(!tSai||(tSai!=='tout'&&!SY.includes(tSai)))tSai=camp(today());
+  $('#tSai').innerHTML=SY.map(y=>`<option value="${y}">Saison ${y}</option>`).join('')+'<option value="tout">Toutes les saisons</option>';$('#tSai').value=tSai;
+  const base=TR.filter(t=>catOf(t)===tCat&&(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod)&&(tiers||tSai==='tout'||!t.date||camp(t.date)===tSai));
   const uniq=f=>[...new Set(TR.filter(t=>catOf(t)==='tiers').map(f).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');
   $('#tDonList').innerHTML=uniq(t=>t.donneur);$('#tLieuList').innerHTML=[...new Set(TR.filter(t=>catOf(t)==='tiers').flatMap(t=>[t.lieuC,t.lieuL]).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');$('#tMarList').innerHTML=uniq(t=>t.marchandise);
   const n={todo:base.filter(t=>t.statut!=='livre').length,ok:base.filter(t=>t.statut==='livre').length};
@@ -1665,7 +1669,7 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
       ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(t.cmr||[]).length} CMR</span>${t.livreLe?`<span>livrée le ${esc(fmtD(t.livreLe.slice(0,10)))}</span>`:''}</div>`:''}
       <button type="button" class="btn ${done?'':'p'} to" style="min-height:44px">${done?'Voir / modifier':'Remplir la livraison'}</button></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
   $('#tL').querySelectorAll('.tc').forEach(c=>c.querySelector('.to').onclick=()=>openT(c.dataset.id))}
-$('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};
+$('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};$('#tSai').onchange=e=>{tSai=e.target.value;drawT()};
 /* tableau de bord transport */
 function drawTD(){if(!$('#tdK'))return;const mine=!tBoss();const B=TR.filter(t=>!mine||t.chauffeur===tMe());
   const td=today(),tm=(()=>{const d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();

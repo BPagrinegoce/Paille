@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21x">
+<meta name="app-version" content="2026-12-21w">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1907,8 +1907,7 @@ $('#itGo').onclick=async()=>{const fm=$('#fIT'),msg=$('#itMsg'),h=parseFloat(Str
     const hasT=(data.steps||[]).some(x=>x.t>0),min90=hasT?data.steps.reduce((a,x)=>{const v=x.t>0?x.d/x.t*3.6:0;return a+(v>=70?x.d/(Math.min(90,v*90/80)/3.6):x.t||0)},0)/60:data.min;
     data.min=min90;
     const hm=m=>m>=60?Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0'):Math.round(m)+' min';
-    const pause=Math.floor((data.min-1)/270)*45;/* coupure obligatoire : 45 min après chaque 4 h 30 de conduite */
-    msg.textContent=`${fr(data.km,0)} km · environ ${hm(data.min+pause)}${pause?` (dont ${pause===45?'45 min':hm(pause)} de coupure)`:''} · camion de ${h.toFixed(2).replace('.',',')} m · ${WP.length} étape${WP.length>1?'s':''} pour Google Maps`;
+    msg.textContent=`${fr(data.km,0)} km · environ ${hm(data.min)} · camion de ${h.toFixed(2).replace('.',',')} m · ${WP.length} étape${WP.length>1?'s':''} pour Google Maps`;
     if(window.L){if(!itmap){itmap=L.map('itMap',{zoomSnap:.5,maxZoom:18});itmap.attributionControl.setPrefix(false);L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}).addTo(itmap);itlayer=L.featureGroup().addTo(itmap)}
       setTimeout(()=>{itmap.invalidateSize();itlayer.clearLayers();const line=L.polyline(data.coords.map(c=>[c[1],c[0]]),{color:'#2f6690',weight:5,opacity:.9}).addTo(itlayer);
         L.circleMarker([from[1],from[0]],{radius:8,color:'#fff',weight:2,fillColor:'#5a8f29',fillOpacity:1}).bindTooltip('Départ').addTo(itlayer);

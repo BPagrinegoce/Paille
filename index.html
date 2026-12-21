@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21n">
+<meta name="app-version" content="2026-12-21o">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -169,6 +169,8 @@ textarea{min-height:110px;resize:vertical}
 .xres input:focus-visible+span{outline:3px solid var(--red)}
 .qd{display:flex;flex-wrap:wrap;gap:6px}
 .hist{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto;font-size:14px}.hist li{padding:5px 0;border-bottom:1px solid var(--line)}.hist b{font-weight:600}
+#tpMap{height:min(58vh,540px);min-height:340px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0;margin-bottom:8px}
+.tpLg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin-bottom:14px}.tpLg span{display:inline-flex;align-items:center;gap:5px}
 #v-t-prosp a.chip{text-decoration:none;color:inherit}
 .tpw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tpw input{max-width:200px}
 #tpL .cc .mt b{color:var(--ink)}
@@ -274,6 +276,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
 <section class="view" id="v-t-prosp">
   <div class="crm-top"><h3 style="font-size:26px;margin-right:auto;color:light-dark(var(--green),#eef1e4)">Prospection transport</h3><input type="search" id="tpQ" placeholder="Chercher une entreprise, une commune…" aria-label="Chercher un prospect"><button class="btn p" type="button" id="tpNew">+ Prospect</button></div>
   <div class="stg" id="tpS" aria-label="Étapes"></div>
+  <div id="tpMapW" hidden><div id="tpMap"></div><div class="tpLg" id="tpLg"></div></div>
   <div class="cards" id="tpL"></div>
   <details class="stats"><summary>Où chercher du transport</summary>
     <div class="pn" style="margin-top:10px"><p class="note" style="margin:0 0 8px">Ouvre Google Maps autour d'une commune pour trouver qui a de la marchandise à faire rouler, puis ajoute-les en prospect.</p>
@@ -1667,7 +1670,7 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
     load();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
 /* ---------- TRANSPORT : prospection (admin) ---------- */
-var TP=[];let tpS='todo',tpQ='',tpAll=false,tpX=null,tpEdit=null;
+var TP=[];let tpMapOn=(()=>{try{return localStorage.getItem('tp-carte')==='1'}catch(e){return false}})(),tpmap=null,tplayer=null,tpFit=false,tpGeoRun=false;const tpGeoKo=new Set();let tpS='todo',tpQ='',tpAll=false,tpX=null,tpEdit=null;
 const TPE={afaire:{l:'À contacter',c:'#B1B1B1'},nrp:{l:'Pas répondu',c:'#8d99ae'},contact:{l:'Contacté',c:'#2f6690'},interesse:{l:'Intéressé',c:'#e0a526'},devis:{l:'Devis envoyé',c:'#d9822b'},client:{l:'Client',c:'#5a8f29'},non:{l:'Pas intéressé',c:'#b23a1e'}};
 const LKP='paille-transport-prospects-v1';
 function tpLoadLocal(){try{TP=JSON.parse(localStorage.getItem(LKP)||'[]')}catch(e){TP=[]}}
@@ -1679,8 +1682,10 @@ const tpEt=p=>TPE[p.etape]?p.etape:'afaire';
 const tpWhy=p=>{const e=tpEt(p);if(e==='non')return'';const n=p.relance?dd(p.relance):null;
   if(n!==null&&n>0)return'Relance en retard de '+n+' j';if(n===0)return"À relancer aujourd'hui";if(e==='afaire'&&!p.relance)return'Jamais appelé';return''};
 function drawTP(){const el=$('#tpL');if(!el)return;const n={todo:0};TP.forEach(p=>{const e=tpEt(p);n[e]=(n[e]||0)+1;if(tpWhy(p))n.todo++});
-  $('#tpS').innerHTML=[['todo','À faire'],...Object.entries(TPE).map(([k,v])=>[k,v.l])].filter(([k])=>k==='todo'||n[k]).map(([k,l])=>`<button type="button" class="chip${k==='todo'?' todo':''}" aria-pressed="${tpS===k}" data-k="${k}">${k==='todo'?'':`<span class="dot" style="background:${TPE[k].c}"></span>`}${esc(l)}<b>${n[k]||0}</b></button>`).join('');
-  $('#tpS').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{tpS=b.dataset.k;tpAll=false;drawTP()});
+  $('#tpS').innerHTML=[['todo','À faire'],['map',''],...Object.entries(TPE).map(([k,v])=>[k,v.l])].filter(([k])=>k==='todo'||k==='map'||n[k]).map(([k,l])=>k==='map'?`<button type="button" class="chip" id="tpMapB" aria-pressed="${tpMapOn}">🗺️ Carte<b>${TP.filter(p=>p.lat!=null&&p.lat!=='').length}</b></button>`:`<button type="button" class="chip${k==='todo'?' todo':''}" aria-pressed="${tpS===k}" data-k="${k}">${k==='todo'?'':`<span class="dot" style="background:${TPE[k].c}"></span>`}${esc(l)}<b>${n[k]||0}</b></button>`).join('');
+  $('#tpS').querySelectorAll('.chip[data-k]').forEach(b=>b.onclick=()=>{tpS=b.dataset.k;tpAll=false;drawTP()});
+  $('#tpMapB').onclick=()=>{tpMapOn=!tpMapOn;try{localStorage.setItem('tp-carte',tpMapOn?'1':'')}catch(e){}drawTP()};
+  $('#tpMapW').hidden=!tpMapOn;if(tpMapOn)tpDrawMap();
   const q=tpQ.toLowerCase();
   const L=TP.filter(p=>q?[p.nom,p.commune,p.contactNom,p.marchandise,p.sorte,p.notes,p.tel].join(' ').toLowerCase().includes(q):tpS==='todo'?!!tpWhy(p):tpEt(p)===tpS)
     .sort((a,b)=>(a.relance||'9999').localeCompare(b.relance||'9999')||(a.nom||'').localeCompare(b.nom||''));
@@ -1717,7 +1722,27 @@ $('#delTP').onclick=()=>{const p=TP.find(x=>x.id===tpEdit);if(!p||!confirm('Supp
 $('#fTP').onsubmit=e=>{e.preventDefault();const fm=e.target,old=TP.find(x=>x.id===tpEdit);const nom=fm.nom.value.trim();if(!nom){fm.nom.focus();toast("Il manque le nom de l'entreprise.");return}
   const o={...(old||{id:uid(),cree:today(),hist:[]})};['nom','sorte','contactNom','tel','email','commune','marchandise','volume','relance','notes','etape'].forEach(k=>o[k]=fm[k].value.trim());
   if(old&&tpEt(old)!==o.etape)o.hist=[...(old.hist||[]),{d:today(),s:TPE[o.etape].l}].slice(-60);
-  $('#dTP').close();tpPut(o);toast(old?'Fiche enregistrée · '+nom:'Prospect ajouté · '+nom)};
+  if(!old||old.commune!==o.commune){o.lat=null;o.lon=null}
+  $('#dTP').close();tpPut(o);toast(old?'Fiche enregistrée · '+nom:'Prospect ajouté · '+nom);if(o.commune&&o.lat==null)tpGeo(o)};
+async function tpGeo(p){try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?type=municipality&limit=1&q='+encodeURIComponent(p.commune)).then(r=>r.json());
+  const f=j.features&&j.features[0];if(!f)return false;const cur=TP.find(x=>x.id===p.id)||p;if(cur.commune!==p.commune)return false;
+  await tpPut({...cur,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]});return true}catch(e){return false}}
+async function tpGeoAll(){if(tpGeoRun)return;tpGeoRun=true;try{for(const p of TP.filter(x=>x.commune&&(x.lat==null||x.lat==='')&&!tpGeoKo.has(x.id+x.commune)).slice(0,40)){if(!await tpGeo(p))tpGeoKo.add(p.id+p.commune);await new Promise(r=>setTimeout(r,120))}}finally{tpGeoRun=false}}
+function tpDrawMap(){if(!window.L){$('#tpMap').innerHTML='<p class="empty">La carte ne peut pas se charger ici.</p>';return}
+  if(!tpmap){tpmap=L.map('tpMap',{zoomSnap:.5,maxZoom:18}).setView([48.75,-0.57],8);tpmap.attributionControl.setPrefix(false);
+    L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}).addTo(tpmap);tplayer=L.featureGroup().addTo(tpmap);try{gpsCtl(tpmap)}catch(e){}}
+  setTimeout(()=>tpmap.invalidateSize(),60);
+  tplayer.clearLayers();const q=tpQ.toLowerCase();
+  const L2=TP.filter(p=>p.lat!=null&&p.lat!==''&&isFinite(p.lat)&&(!q||[p.nom,p.commune,p.contactNom,p.marchandise,p.sorte].join(' ').toLowerCase().includes(q)));
+  L2.forEach(p=>{const e=tpEt(p),cl=e==='client';
+    const m=L.circleMarker([+p.lat,+p.lon],{radius:cl?10:8,color:cl?'#1f3d0c':'#fff',weight:cl?3:2,fillColor:TPE[e].c,fillOpacity:.95});
+    const d=document.createElement('div');d.innerHTML=`<strong>${esc(p.nom)}</strong><br>${esc(TPE[e].l)}${p.commune?' · '+esc(p.commune):''}${p.marchandise?'<br>'+esc(p.marchandise):''}${p.relance&&e!=='non'?'<br>Relance : '+esc(fmtD(p.relance)):''}<div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="btn s p cr">Compte-rendu</button><button type="button" class="btn s ef">Fiche</button></div>`;
+    d.querySelector('.cr').onclick=()=>openTX(p);d.querySelector('.ef').onclick=()=>openTP(p.id);
+    m.bindPopup(d);m.bindTooltip(p.nom);m.addTo(tplayer)});
+  if(!tpFit&&tplayer.getLayers().length){tpmap.fitBounds(tplayer.getBounds().pad(.25),{maxZoom:11});tpFit=true}
+  const sans=TP.filter(p=>p.lat==null||p.lat==='').length;
+  $('#tpLg').innerHTML=Object.entries(TPE).map(([k,v])=>`<span><span class="dot" style="background:${v.c}"></span>${esc(v.l)}</span>`).join('')+(sans?`<span>· ${sans} sans commune placée</span>`:'');
+  if(TP.some(p=>p.commune&&(p.lat==null||p.lat==='')&&!tpGeoKo.has(p.id+p.commune)))tpGeoAll()}
 function openTX(p){tpX=p;const fm=$('#fTX');fm.reset();$('#dTXt').textContent=p.nom;$('#dTXs').textContent=TPE[tpEt(p)].l+' · dernier contact '+ago(p.contact);$('#dTX').showModal()}
 $('#tpQd').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#fTX').rel.value=+b.dataset.d?addD(+b.dataset.d):''});
 $('#fTX').addEventListener('change',e=>{if(e.target.name!=='res')return;const fm=$('#fTX');if(fm.rel.value)return;const d={nrp:2,contact:14,interesse:7,devis:7}[e.target.value];if(d)fm.rel.value=addD(d)});

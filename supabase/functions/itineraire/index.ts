@@ -36,12 +36,13 @@ Deno.serve(async (req) => {
     const restrictions: Record<string, number> = { height: Math.round(h * 100) / 100 };
     const w = Number(weight); if (w > 0 && w < 60) restrictions.weight = Math.round(w * 10) / 10;
 
-    const r = await fetch("https://api.openrouteservice.org/v2/directions/driving-hgv/geojson", {
-      method: "POST",
-      headers: { Authorization: ors, "Content-Type": "application/json", Accept: "application/geo+json" },
-      body: JSON.stringify({ coordinates: [from, to], language: "fr", instructions: true,
-        options: { vehicle_type: "hgv", profile_params: { restrictions } } }),
-    });
+    // nouvelle adresse HeiGIT (api.openrouteservice.org est abandonnée)
+    const body = JSON.stringify({ coordinates: [from, to], language: "fr", instructions: true,
+      options: { vehicle_type: "hgv", profile_params: { restrictions } } });
+    const call = (u: string) => fetch(u, { method: "POST", body,
+      headers: { Authorization: ors, "Content-Type": "application/json", Accept: "application/geo+json" } });
+    let r = await call("https://api.heigit.org/openrouteservice/v2/directions/driving-hgv/geojson");
+    if (r.status === 404 || r.status === 410) r = await call("https://api.openrouteservice.org/v2/directions/driving-hgv/geojson");
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return json({ error: "OpenRouteService : " + (j?.error?.message || j?.error || r.status) }, 502);
     const f = j.features?.[0];

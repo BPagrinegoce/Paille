@@ -252,14 +252,14 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
 </section>
 
 <section class="view" id="v-t-livraisons">
-  <div class="bar"><h2>Livraisons</h2>
+  <div class="bar"><h2 id="tH">Livraisons</h2>
     <select id="tChauf" style="max-width:220px" aria-label="Chauffeur"></select>
-    <select id="tProd" style="max-width:190px" aria-label="Produit"><option value="">Paille et compost</option><option value="paille">Paille</option><option value="compost">Compost</option></select>
+    <select id="tProd" style="max-width:190px" aria-label="Produit" class="tPerso"><option value="">Paille et compost</option><option value="paille">Paille</option><option value="compost">Compost</option></select>
     <button class="btn p" id="addT">+ Livraison</button>
   </div>
   <div class="chips" id="tSt" style="margin:-4px 0 12px" aria-label="État des livraisons"></div>
   <div id="tL"></div>
-  <datalist id="tCliList"></datalist><datalist id="tMatList"><option value="compost"><option value="fumier"><option value="fiente"></datalist>
+  <datalist id="tCliList"></datalist><datalist id="tDonList"></datalist><datalist id="tLieuList"></datalist><datalist id="tMarList"></datalist><datalist id="tMatList"><option value="compost"><option value="fumier"><option value="fiente"></datalist>
 </section>
 
 <section class="view" id="v-tableau">
@@ -566,11 +566,16 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <h3 id="dTt" style="font-size:24px">Livraison</h3>
   <p class="w note" id="dTs" style="margin:-4px 0 0"></p>
   <label>Date<input name="date" type="date" required></label>
-  <label>Produit<select name="produit"><option value="paille">Paille</option><option value="compost">Compost</option></select></label>
+  <label class="tPerso">Produit<select name="produit"><option value="paille">Paille</option><option value="compost">Compost</option></select></label>
   <label class="w" id="tChW">Chauffeur<select name="chauffeur"></select></label>
-  <label class="w">Chargement chez (fournisseur)<select name="four" required></select></label>
+  <label class="w tPerso">Chargement chez (fournisseur)<select name="four" required></select></label>
   <label class="w" id="tFAW" hidden>Nom du fournisseur<input name="fourAutre" placeholder="Nom et commune"></label>
-  <label class="w">Livré à (client)<input name="client" list="tCliList" required placeholder="Nom du client"></label>
+  <label class="w tPerso">Livré à (client)<input name="client" list="tCliList" required placeholder="Nom du client"></label>
+  <label class="w tTiers">Client (donneur d'ordre)<input name="donneur" list="tDonList" placeholder="Pour qui on transporte"></label>
+  <label class="w tTiers">Lieu de chargement<input name="lieuC" list="tLieuList" placeholder="Entreprise, adresse, commune"></label>
+  <label class="w tTiers">Lieu de livraison<input name="lieuL" list="tLieuList" placeholder="Entreprise, adresse, commune"></label>
+  <label class="w tTiers">Marchandise<input name="marchandise" list="tMarList" placeholder="ex. engrais en big bags, palettes, céréales…"></label>
+  <label class="tTiers">Quantité (palettes, big bags…)<input name="quantite" placeholder="facultatif"></label>
   <label id="tTyW">Type de paille<select name="typeP"><option value="">—</option><option value="blé">Blé</option><option value="orge">Orge</option><option value="colza">Colza</option><option value="autre">Autre</option></select></label>
   <label id="tMaW" hidden>Matière<input name="typeC" list="tMatList" placeholder="compost"></label>
   <label>Poids (t)<input name="poids" type="number" min="0" step="any" inputmode="decimal" placeholder="ex. 24,5"></label>
@@ -1335,17 +1340,19 @@ const RUB={
   saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes.',h:'Saison <span>· parcelles</span>',v:['parcelles']},
   paille:{t:'Achat de paille',s:'Fournisseurs, achats, carte, messages groupés.',h:'Achats de paille <span>· fournisseurs</span>',v:['tableau','carte','fournisseurs','achats','messages']},
   compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']},
-  transport:{t:'Transport',s:'Livraisons des chauffeurs : chargements, pesées, bottes, CMR.',h:'Transport <span>· livraisons</span>',v:['t-livraisons']}};
-const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-livraisons':'Livraisons',admin:'Comptes'};
+  transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, marchandises pour des tiers, CMR.',h:'Transport <span>· livraisons</span>',v:['t-perso','t-tiers']}};
+const VN={tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-perso':'Paille et compost','t-tiers':'Marchandises tiers',admin:'Comptes'};
 let ME={admin:false,rubriques:Object.keys(RUB),nom:'',email:'',ok:false};
 const can=r=>ME.admin||ME.rubriques.includes(r);
 const myRub=()=>Object.keys(RUB).filter(can);
 const rubOf=v=>v==='admin'?'admin':Object.keys(RUB).find(r=>RUB[r].v.includes(v))||'accueil';
 const VIEWS=['accueil','admin',...Object.values(RUB).flatMap(r=>r.v)];
-function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='accueil';
+var tCat='perso';
+function route(){let v=location.hash.slice(1);if(v==='t-livraisons')v='t-perso';if(!VIEWS.includes(v))v='accueil';
   const r=rubOf(v);if(r==='admin'?!ME.admin:r!=='accueil'&&!can(r)){v='accueil'}
   const rr=rubOf(v),R=RUB[rr];
-  for(const x of VIEWS){const el=$('#v-'+x);if(el)el.classList.toggle('on',x===v)}
+  const vid=v==='t-perso'||v==='t-tiers'?'t-livraisons':v;document.querySelectorAll('section.view').forEach(el=>el.classList.toggle('on',el.id==='v-'+vid));
+  if(vid==='t-livraisons'){tCat=v==='t-tiers'?'tiers':'perso';try{drawT()}catch(e){}}
   $('#kpis').hidden=rr!=='paille';
   $('#hT').innerHTML=R?R.h:rr==='admin'?'Administration <span>· comptes</span>':'BP Agri Négoce <span>· accueil</span>';
   const many=myRub().length>1||ME.admin;
@@ -1579,6 +1586,7 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
 /* ---------- TRANSPORT : livraisons des chauffeurs ---------- */
 let TR=[],TLIEUX=[],TCH=[],tEdit=null,tSt='todo',tFiles=[],tCmr=[],tChSel=null;
+const catOf=t=>t.cat==='tiers'?'tiers':'perso';
 const LKT='paille-transport-v1';
 function tLoadLocal(){try{TR=JSON.parse(localStorage.getItem(LKT)||'[]')}catch(e){TR=[]}
   TLIEUX=[...F.map(f=>({id:f.id,sorte:'paille',nom:f.nom,commune:f.commune,adresse:f.adresse,tel:f.tel,lat:f.lat,lon:f.lon,role:'fournisseur'})),...CT.map(t=>({id:t.id,sorte:'compost',nom:t.nom,commune:t.commune,adresse:t.adresse,tel:t.tel,lat:t.lat,lon:t.lon,role:t.role||'fournisseur'}))]}
@@ -1604,8 +1612,12 @@ function drawT(){if(!$('#tL'))return;
   const chs=[...new Map([[tMe(),tMeNom()],...TCH.map(c=>[c.user_id,c.nom]),...TR.filter(t=>t.chauffeur).map(t=>[t.chauffeur,t.chauffeurNom||tChNom(t.chauffeur)])])];
   $('#tChauf').innerHTML=(tBoss()?'<option value="">Tous les chauffeurs</option>':'<option value="">Toutes les livraisons</option>')+chs.map(([id,n])=>`<option value="${esc(id)}" ${tChSel===id?'selected':''}>${id===tMe()?'Mes livraisons':esc(n)}</option>`).join('');
   $('#tChauf').value=tChSel;
-  const prod=$('#tProd').value;
-  const base=TR.filter(t=>(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod));
+  const tiers=tCat==='tiers';$('#tH').textContent=tiers?'Marchandises pour des tiers':'Paille et compost';
+  document.querySelectorAll('#v-t-livraisons .tPerso').forEach(e=>e.hidden=tiers);
+  const prod=tiers?'':$('#tProd').value;
+  const base=TR.filter(t=>catOf(t)===tCat&&(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod));
+  const uniq=f=>[...new Set(TR.filter(t=>catOf(t)==='tiers').map(f).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');
+  $('#tDonList').innerHTML=uniq(t=>t.donneur);$('#tLieuList').innerHTML=[...new Set(TR.filter(t=>catOf(t)==='tiers').flatMap(t=>[t.lieuC,t.lieuL]).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');$('#tMarList').innerHTML=uniq(t=>t.marchandise);
   const n={todo:base.filter(t=>t.statut!=='livre').length,ok:base.filter(t=>t.statut==='livre').length};
   $('#tSt').innerHTML=[['todo','À faire'],['ok','Livrées']].map(([k,l])=>`<button type="button" class="chip" aria-pressed="${tSt===k}" data-k="${k}">${l} · ${n[k]}</button>`).join('');
   $('#tSt').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{tSt=b.dataset.k;drawT()});
@@ -1614,23 +1626,27 @@ function drawT(){if(!$('#tL'))return;
   $('#tL').innerHTML=L.length?L.slice(0,tSt==='ok'?80:200).map(t=>{const done=t.statut==='livre',late=!done&&t.date&&t.date<today();
     const go1=tMap(t.fourLat,t.fourLon,[t.fourAdr,t.fourCom].filter(Boolean).join(' ')),go2=tMap(t.cliLat,t.cliLon,t.cliAdr||'');
     const tel=String(t.fourTel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0].replace(/[^\d+]/g,'');
-    const typ=t.produit==='paille'?'Paille'+(t.type?' '+t.type:''):'Compost'+(t.type&&t.type!=='compost'?' · '+t.type:'');
-    return `<article class="tc" style="--c:${t.produit==='paille'?'#78843c':'#6b4f2a'}" data-id="${esc(t.id)}">
+    const ti=catOf(t)==='tiers';
+    const typ=ti?(t.marchandise||'Marchandise')+(t.quantite?' · '+t.quantite:''):t.produit==='paille'?'Paille'+(t.type?' '+t.type:''):'Compost'+(t.type&&t.type!=='compost'?' · '+t.type:'');
+    const g1=ti?tMap(null,null,t.lieuC):go1,g2=ti?tMap(null,null,t.lieuL):go2;
+    return `<article class="tc" style="--c:${catOf(t)==='tiers'?'#2f6690':t.produit==='paille'?'#78843c':'#6b4f2a'}" data-id="${esc(t.id)}">
       <div class="thd"><b>${esc(tDay(t.date))}${late?' <span style="color:#b23a1e">· en retard</span>':''}</b><span class="tbad ${done?'ok':'todo'}">${done?'✓ Livrée':'À faire'}</span></div>
       <div class="mt"><strong>${esc(typ)}</strong>${tBoss()||tChSel!==tMe()?`<span>🚚 ${esc(t.chauffeurNom||tChNom(t.chauffeur))}</span>`:''}</div>
-      <div class="leg"><small>Charger</small><span><strong>${esc(t.fourNom||'—')}</strong>${t.fourCom?' · '+esc(t.fourCom):''}</span><span style="display:flex;gap:4px">${tel.length>=9?`<a href="tel:${esc(tel)}" aria-label="Appeler ${esc(t.fourNom||'')}" title="Appeler">${icoTel}</a>`:''}${go1?`<a href="${esc(go1)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le chargement" title="Itinéraire">${icoGo}</a>`:''}</span>
-        <small>Livrer</small><span><strong>${esc(t.client||'—')}</strong></span><span>${go2?`<a href="${esc(go2)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le client" title="Itinéraire">${icoGo}</a>`:''}</span></div>
+      ${ti?`<div class="mt"><span>Pour <strong>${esc(t.donneur||'—')}</strong></span></div>`:''}
+      <div class="leg"><small>Charger</small><span><strong>${esc((ti?t.lieuC:t.fourNom)||'—')}</strong>${!ti&&t.fourCom?' · '+esc(t.fourCom):''}</span><span style="display:flex;gap:4px">${!ti&&tel.length>=9?`<a href="tel:${esc(tel)}" aria-label="Appeler ${esc(t.fourNom||'')}" title="Appeler">${icoTel}</a>`:''}${g1?`<a href="${esc(g1)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le chargement" title="Itinéraire">${icoGo}</a>`:''}</span>
+        <small>Livrer</small><span><strong>${esc((ti?t.lieuL:t.client)||'—')}</strong></span><span>${g2?`<a href="${esc(g2)}" target="_blank" rel="noopener" aria-label="Itinéraire vers le client" title="Itinéraire">${icoGo}</a>`:''}</span></div>
       ${t.consignes?`<div class="cons">${esc(t.consignes)}</div>`:''}
-      ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(t.cmr||[]).length} CMR</span>${t.livreLe?`<span>livrée le ${esc(fmtD(t.livreLe.slice(0,10)))}</span>`:''}</div>`:''}
+      ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(t.cmr||[]).length} CMR</span>${t.livreLe?`<span>livrée le ${esc(fmtD(t.livreLe.slice(0,10)))}</span>`:''}</div>`:''}
       <button type="button" class="btn ${done?'':'p'} to" style="min-height:44px">${done?'Voir / modifier':'Remplir la livraison'}</button></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
   $('#tL').querySelectorAll('.tc').forEach(c=>c.querySelector('.to').onclick=()=>openT(c.dataset.id))}
 $('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};$('#tProd').onchange=drawT;
 $('#addT').onclick=()=>openT(null);
 function tFourOpts(prod,cur){const L=TLIEUX.filter(l=>l.sorte===prod&&(prod==='paille'||l.role!=='client')).sort((a,b)=>String(a.nom).localeCompare(String(b.nom)));
   return '<option value="">— choisir —</option>'+L.map(l=>`<option value="${esc(l.id)}" ${cur===l.id?'selected':''}>${esc(l.nom)}${l.commune?' · '+esc(l.commune):''}</option>`).join('')+`<option value="_autre" ${cur==='_autre'?'selected':''}>Autre (pas dans la liste)…</option>`}
-function tProdUI(){const fm=$('#fT'),p=fm.produit.value;
-  $('#tTyW').hidden=p!=='paille';$('#tBoW').hidden=p!=='paille';$('#tMaW').hidden=p!=='compost';
-  const cur=fm.four.value;fm.four.innerHTML=tFourOpts(p,cur);$('#tFAW').hidden=fm.four.value!=='_autre'}
+function tProdUI(){const fm=$('#fT'),p=fm.produit.value,ti=fm.dataset.cat==='tiers';
+  fm.querySelectorAll('.tPerso').forEach(e=>e.hidden=ti);fm.querySelectorAll('.tTiers').forEach(e=>e.hidden=!ti);
+  $('#tTyW').hidden=ti||p!=='paille';$('#tBoW').hidden=ti||p!=='paille';$('#tMaW').hidden=ti||p!=='compost';
+  const cur=fm.four.value;fm.four.innerHTML=tFourOpts(p,cur);$('#tFAW').hidden=ti||fm.four.value!=='_autre'}
 function tCmrUI(){$('#tCmr').innerHTML=[...tCmr.map((c,i)=>`<span>📄 <a href="#" data-o="${i}">${esc(c.nom||'CMR '+(i+1))}</a><button type="button" data-x="${i}" aria-label="Retirer ${esc(c.nom||'ce CMR')}">✕</button></span>`),...tFiles.map((f,i)=>`<span>🆕 ${esc(f.name)}<button type="button" data-n="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></span>`)].join('')||'<small class="note">Aucun CMR pour l\'instant.</small>';
   $('#tCmr').querySelectorAll('[data-o]').forEach(a=>a.onclick=e=>{e.preventDefault();tOpenCmr(tCmr[+a.dataset.o])});
   $('#tCmr').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{tCmr.splice(+b.dataset.x,1);tCmrUI()});
@@ -1639,8 +1655,8 @@ async function tOpenCmr(c){if(!c||!c.path||!sb){toast('Fichier disponible seulem
   const{data,error}=await sb.storage.from('cmr').createSignedUrl(c.path,900);if(error||!data){if(w)w.close();toast('Ouverture impossible : '+(error&&error.message||''));return}
   if(w)w.location=data.signedUrl;else location.href=data.signedUrl}
 $('#tFile').onchange=e=>{tFiles.push(...e.target.files);e.target.value='';tCmrUI()};
-function openT(id){const t=TR.find(x=>x.id===id),fm=$('#fT');tEdit=id;fm.reset();tFiles=[];tCmr=t?[...(t.cmr||[])]:[];$('#tErr').hidden=true;
-  $('#dTt').textContent=t?(t.statut==='livre'?'Livraison faite':'Livraison à faire'):'Nouvelle livraison';
+function openT(id){const t=TR.find(x=>x.id===id),fm=$('#fT');tEdit=id;fm.reset();fm.dataset.cat=t?catOf(t):tCat;tFiles=[];tCmr=t?[...(t.cmr||[])]:[];$('#tErr').hidden=true;
+  $('#dTt').textContent=(t?(t.statut==='livre'?'Livraison faite':'Livraison à faire'):'Nouvelle livraison')+(fm.dataset.cat==='tiers'?' · tiers':'');
   $('#dTs').textContent=t?[tDay(t.date),t.chauffeurNom||tChNom(t.chauffeur)].join(' · '):'';
   fm.date.value=t?t.date||'':today();fm.produit.value=t?t.produit||'paille':'paille';
   const chs=[...new Map([[tMe(),tMeNom()],...TCH.map(c=>[c.user_id,c.nom])])];
@@ -1650,6 +1666,7 @@ function openT(id){const t=TR.find(x=>x.id===id),fm=$('#fT');tEdit=id;fm.reset()
   if(t&&t.fourId&&fm.four.value!==t.fourId){fm.four.insertAdjacentHTML('afterbegin',`<option value="${esc(t.fourId)}">${esc(t.fourNom||'')}</option>`);fm.four.value=t.fourId}
   fm.fourAutre.value=t&&!t.fourId?t.fourNom||'':'';
   fm.client.value=t?t.client||'':'';fm.typeP.value=t&&t.produit==='paille'?t.type||'':'';fm.typeC.value=t&&t.produit==='compost'?t.type||'':'';
+  for(const k of ['donneur','lieuC','lieuL','marchandise','quantite'])fm[k].value=t?t[k]||'':'';
   fm.poids.value=t?t.poids||'':'';fm.bottes.value=t?t.bottes||'':'';fm.consignes.value=t?t.consignes||'':'';fm.notes.value=t?t.notes||'':'';
   fm.consignes.readOnly=!tBoss()&&!!(t&&t.creePar&&t.creePar!==tMe());
   tProdUI();tCmrUI();
@@ -1671,20 +1688,24 @@ async function tUpload(id){const out=[];
     if(error)throw new Error('envoi du CMR « '+f0.name+' » : '+error.message);
     out.push({path,nom:f0.name,type:f.type,le:new Date().toISOString(),par:tMeNom()})}
   return out}
-async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=tEdit||uid(),p=fm.produit.value;
+async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=tEdit||uid(),ti=fm.dataset.cat==='tiers',p=ti?'':fm.produit.value;
   const four=fm.four.value,lieu=TLIEUX.find(l=>l.id===four);
   const cli=fm.client.value.trim(),cl=TLIEUX.find(l=>l.sorte==='compost'&&l.role!=='fournisseur'&&String(l.nom).toLowerCase()===cli.toLowerCase());
   const o={...(old||{}),id,date:fm.date.value,produit:p,chauffeur:fm.chauffeur.value||'',client:cli,
     type:p==='paille'?fm.typeP.value:fm.typeC.value.trim(),poids:fm.poids.value.trim(),bottes:p==='paille'?fm.bottes.value.trim():'',
-    consignes:fm.consignes.value.trim(),notes:fm.notes.value.trim()};
+    consignes:fm.consignes.value.trim(),notes:fm.notes.value.trim(),cat:ti?'tiers':'perso'};
+  if(ti){for(const k of ['donneur','lieuC','lieuL','marchandise','quantite'])o[k]=fm[k].value.trim();Object.assign(o,{client:'',type:'',bottes:'',fourId:'',fourNom:''})}
   o.chauffeurNom=o.chauffeur?(o.chauffeur===tMe()?tMeNom():tChNom(o.chauffeur)):'';
-  if(four==='_autre'){Object.assign(o,{fourId:'',fourNom:fm.fourAutre.value.trim(),fourCom:'',fourAdr:'',fourTel:'',fourLat:'',fourLon:''})}
+  if(ti){}
+  else if(four==='_autre'){Object.assign(o,{fourId:'',fourNom:fm.fourAutre.value.trim(),fourCom:'',fourAdr:'',fourTel:'',fourLat:'',fourLon:''})}
   else if(lieu){Object.assign(o,{fourId:lieu.id,fourNom:lieu.nom,fourCom:lieu.commune||'',fourAdr:lieu.adresse||'',fourTel:lieu.tel||'',fourLat:lieu.lat??'',fourLon:lieu.lon??''})}
   else if(!four){Object.assign(o,{fourId:'',fourNom:''})}
-  if(cl)Object.assign(o,{cliId:cl.id,cliAdr:[cl.adresse,cl.commune].filter(Boolean).join(' '),cliLat:cl.lat??'',cliLon:cl.lon??''});else if(!old||old.client!==cli)Object.assign(o,{cliId:'',cliAdr:'',cliLat:'',cliLon:''});
+  if(ti){}else if(cl)Object.assign(o,{cliId:cl.id,cliAdr:[cl.adresse,cl.commune].filter(Boolean).join(' '),cliLat:cl.lat??'',cliLon:cl.lon??''});else if(!old||old.client!==cli)Object.assign(o,{cliId:'',cliAdr:'',cliLat:'',cliLon:''});
   if(!old)o.creePar=tMe();
   const err=[];if(!o.date)err.push('la date');
-  if(finish){if(!o.fourNom)err.push('le fournisseur');if(!o.client)err.push('le client');if(!o.type)err.push(p==='paille'?'le type de paille':'la matière');
+  if(finish&&ti){if(!o.donneur)err.push('le client');if(!o.lieuC)err.push('le lieu de chargement');if(!o.lieuL)err.push('le lieu de livraison');if(!o.marchandise)err.push('la marchandise');
+    if(!(num(o.poids)>0))err.push('le poids');if(!tCmr.length&&!tFiles.length)err.push('au moins un CMR (photo)')}
+  else if(finish){if(!o.fourNom)err.push('le fournisseur');if(!o.client)err.push('le client');if(!o.type)err.push(p==='paille'?'le type de paille':'la matière');
     if(!(num(o.poids)>0))err.push('le poids');if(p==='paille'&&!(num(o.bottes)>0))err.push('le nombre de bottes');if(!tCmr.length&&!tFiles.length)err.push('au moins un CMR (photo)')}
   if(err.length){$('#tErr').textContent='Il manque '+err.join(', ')+'.';$('#tErr').hidden=false;return}
   const bS=$('#saveT'),bD=$('#doneT');bS.disabled=bD.disabled=true;const lbl=bD.textContent;if(tFiles.length)bD.textContent='Envoi des CMR…';

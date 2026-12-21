@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21q">
+<meta name="app-version" content="2026-12-21r">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -646,7 +646,9 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <fieldset class="w xres" id="itFrom"><legend>Départ</legend>
     <label><input type="radio" name="from" value="gps" checked><span>📍 Ma position</span></label>
     <label id="itFromC"><input type="radio" name="from" value="charg"><span>Le chargement</span></label>
+    <label><input type="radio" name="from" value="autre"><span>Autre adresse</span></label>
   </fieldset>
+  <div class="w" id="itDepW" hidden><label style="position:relative">Adresse de départ<input name="dep" id="itDep" placeholder="ex. 12 rue de la Gare, Flers" autocomplete="off"></label><div class="chips" id="itRec" style="margin-top:6px"></div></div>
   <div class="w"><button type="button" class="btn p" id="itGo" style="width:100%">Calculer le trajet camion</button></div>
   <p class="w" id="itMsg" style="margin:0;font-weight:600" role="status"></p>
   <div class="w" id="itRes" hidden><div id="itMap"></div>
@@ -1688,7 +1690,19 @@ const mkDb=()=>({doc:p=>{const[t,id]=p.split('/');return{
     load();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()})}})});
 /* ---------- itinéraire camion : trajet qui évite les ponts bas, ouvert dans Google Maps avec des étapes ---------- */
-let itT=null,itK='l',itmap=null,itlayer=null;
+let itT=null,itK='l',itmap=null,itlayer=null,itDepLL=null;
+const itRecs=()=>{try{return JSON.parse(localStorage.getItem('pl-departs')||'[]')}catch(e){return[]}};
+function itRecDraw(){const R=itRecs();$('#itRec').innerHTML=R.map((r,i)=>`<button type="button" class="chip" data-i="${i}">${esc(r.l)}</button>`).join('');
+  $('#itRec').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const r=itRecs()[+b.dataset.i];if(!r)return;$('#itDep').value=r.l;itDepLL={l:r.l,c:r.c}})}
+const itDepToggle=()=>{const on=$('#fIT').from.value==='autre';$('#itDepW').hidden=!on;if(on){itRecDraw();if(!$('#itDep').value)$('#itDep').focus()}};
+$('#itFrom').addEventListener('change',itDepToggle);
+{const inp=$('#itDep'),box=document.createElement('div');box.className='ac';box.hidden=true;box.setAttribute('role','listbox');inp.parentElement.append(box);let tm=null,seq=0;
+  inp.addEventListener('input',()=>{itDepLL=null;clearTimeout(tm);const q=inp.value.trim();if(q.length<3){box.hidden=true;return}
+    tm=setTimeout(async()=>{const my=++seq;try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=6&autocomplete=1&q='+encodeURIComponent(q)).then(r=>r.json());if(my!==seq)return;const L=j.features||[];
+      if(!L.length){box.hidden=true;return}
+      box.innerHTML=L.map((f,i)=>`<button type="button" role="option" data-i="${i}"><strong>${esc(f.properties.label)}</strong></button>`).join('');box.hidden=false;
+      box.querySelectorAll('button').forEach(b=>b.onpointerdown=e=>{e.preventDefault();const f=L[+b.dataset.i];inp.value=f.properties.label;itDepLL={l:f.properties.label,c:f.geometry.coordinates};box.hidden=true})}catch(e){}},220)});
+  inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,200))}
 const itPts=t=>{const ti=catOf(t)==='tiers';
   return{c:{lat:ti?null:t.fourLat,lon:ti?null:t.fourLon,adr:ti?t.lieuC||'':[t.fourAdr,t.fourCom].filter(Boolean).join(' '),nom:(ti?t.lieuC:t.fourNom)||'le chargement'},
     l:{lat:ti?null:t.cliLat,lon:ti?null:t.cliLon,adr:ti?t.lieuL||'':t.cliAdr||t.client||'',nom:(ti?t.lieuL:t.client)||'la livraison'}}};
@@ -1706,7 +1720,7 @@ function itWay(res){const C=res.coords,S=res.steps||[],tot=S.reduce((a,x)=>a+x.d
 function openIT(t,k){if(!t)return;itT=t;itK=k;const P=itPts(t),d=P[k],fm=$('#fIT');
   $('#dITt').textContent='Itinéraire camion · '+(k==='c'?'chargement':'livraison');$('#dITs').textContent='Vers '+d.nom+(d.adr&&d.adr!==d.nom?' · '+d.adr:'');
   try{fm.h.value=localStorage.getItem('pl-hauteur')||'';fm.w.value=localStorage.getItem('pl-poids')||''}catch(e){}
-  $('#itFromC').hidden=k!=='l'||!(itOk(P.c.lat)||P.c.adr);fm.from.value='gps';
+  $('#itFromC').hidden=k!=='l'||!(itOk(P.c.lat)||P.c.adr);fm.from.value='gps';$('#itDepW').hidden=true;
   $('#itMsg').textContent='';$('#itRes').hidden=true;$('#itOpen').hidden=true;
   const plain=tMap(d.lat,d.lon,d.adr);$('#itPlain').hidden=!plain;$('#itPlain').href=plain||'#';
   $('#dIT').showModal();if(!fm.h.value)fm.h.focus()}
@@ -1717,7 +1731,11 @@ $('#itGo').onclick=async()=>{const fm=$('#fIT'),msg=$('#itMsg'),h=parseFloat(Str
   if(!sb){msg.textContent='Le calcul camion a besoin de la connexion à la base.';return}
   const b=$('#itGo');b.disabled=true;$('#itOpen').hidden=true;$('#itRes').hidden=true;
   try{const P=itPts(itT);msg.textContent='Recherche de ta position…';
-    const from=fm.from.value==='charg'?await itWhere(P.c):await itGps();const to=await itWhere(P[itK]);
+    let from;if(fm.from.value==='charg')from=await itWhere(P.c);
+    else if(fm.from.value==='autre'){const a=$('#itDep').value.trim();if(!a)throw new Error("Tape l'adresse de départ.");
+      from=itDepLL&&itDepLL.l===a?itDepLL.c:await itWhere({adr:a,nom:a});
+      try{const R=[{l:a,c:from},...itRecs().filter(r=>r.l!==a)].slice(0,6);localStorage.setItem('pl-departs',JSON.stringify(R))}catch(e){}}
+    else from=await itGps();const to=await itWhere(P[itK]);
     msg.textContent='Calcul du trajet camion…';
     const args={body:{from,to,height:h,weight:w>0?w:null}};
     let data=null,error=null;for(const fn of ['itineraire','smart-worker','Itineraire']){({data,error}=await sb.functions.invoke(fn,args));if(!(error&&/404|not found|Failed to send/i.test(String(error.message||error))))break}
@@ -1725,7 +1743,7 @@ $('#itGo').onclick=async()=>{const fm=$('#fIT'),msg=$('#itMsg'),h=parseFloat(Str
       if(/404|not found|Failed to send/i.test(m))m="Le calcul camion n'est pas encore installé dans Supabase (fonction « itineraire »).";throw new Error(m)}
     if(!data||!data.coords)throw new Error((data&&data.error)||'Pas de trajet trouvé.');
     const WP=itWay(data),ll=c=>c[1].toFixed(5)+','+c[0].toFixed(5);
-    const url='https://www.google.com/maps/dir/?api=1&travelmode=driving'+(fm.from.value==='charg'?'&origin='+ll(from):'')+'&destination='+ll(to)+(WP.length?'&waypoints='+WP.map(ll).join('%7C'):'');
+    const url='https://www.google.com/maps/dir/?api=1&travelmode=driving'+(fm.from.value!=='gps'?'&origin='+ll(from):'')+'&destination='+ll(to)+(WP.length?'&waypoints='+WP.map(ll).join('%7C'):'');
     $('#itOpen').href=url;$('#itOpen').hidden=false;$('#itRes').hidden=false;
     const hm=m=>m>=60?Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0'):Math.round(m)+' min';
     msg.textContent=`${fr(data.km,0)} km · environ ${hm(data.min)} · camion de ${h.toFixed(2).replace('.',',')} m · ${WP.length} étape${WP.length>1?'s':''} pour Google Maps`;

@@ -40,6 +40,8 @@ do $$ begin
         when 'vente_clients' then public.a_rubrique('vente')
         when 'vente_ventes'  then public.a_rubrique('vente')
         when 'vente_achats'  then public.a_rubrique('vente')
+        when 'factures'      then public.a_rubrique('facturation')
+        when 'facture_reglages' then public.a_rubrique('facturation')
         else public.a_rubrique('compost') end)$p$;
   end if;
 end $$;

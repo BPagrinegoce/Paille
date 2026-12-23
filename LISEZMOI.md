@@ -124,3 +124,8 @@ Les km viennent du calcul d'itinéraire gratuit de l'IGN (trajet voiture) : pour
 ## Rubrique Vente (clients, ventes, achat-revente)
 1. Supabase > SQL Editor > New query : colle `vente.sql`, puis « Run ».
 2. Écran Comptes : coche « Vente » pour chaque personne qui doit y accéder (les admins la voient déjà).
+
+## Rubrique Facturation
+1. Supabase > SQL Editor > New query : colle `facturation.sql`, puis « Run » (après `vente.sql`).
+2. Appli > Facturation > Réglages : remplis les coordonnées de l'entreprise.
+Une facture validée ne peut plus être modifiée ni supprimée : la base le refuse. Pour corriger, fais un avoir.

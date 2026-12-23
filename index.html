@@ -319,7 +319,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
   <div class="cards" id="tpL"></div>
   <details class="stats"><summary>Où chercher du transport</summary>
     <div class="pn" style="margin-top:10px"><p class="note" style="margin:0 0 8px">Ouvre Google Maps autour d'une commune pour trouver qui a de la marchandise à faire rouler, puis ajoute-les en prospect.</p>
-      <div class="tpw"><input type="text" id="tpVille" placeholder="Commune (ex. Flers)" aria-label="Commune autour de laquelle chercher"><span id="tpMaps" class="chips"></span></div>
+      <div class="tpw"><span class="acw"><input type="text" id="tpVille" placeholder="Commune (ex. Flers)" aria-label="Commune autour de laquelle chercher" autocomplete="off"></span><span id="tpMaps" class="chips"></span></div>
       <p class="note" style="margin:14px 0 6px">Bourses de fret (il faut un compte) :</p>
       <div class="chips"><a class="chip" href="https://www.b2pweb.com/" target="_blank" rel="noopener">B2PWeb</a><a class="chip" href="https://www.teleroute.com/fr-fr/" target="_blank" rel="noopener">Teleroute</a><a class="chip" href="https://www.timocom.fr/" target="_blank" rel="noopener">Timocom</a></div></div>
   </details>
@@ -336,7 +336,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
   </div>
   <div class="chips" id="tSt" style="margin:-4px 0 12px" aria-label="État des livraisons"></div>
   <div id="tL"></div>
-  <datalist id="tCliList"></datalist><datalist id="tDonList"></datalist><datalist id="tLieuList"></datalist><datalist id="tMarList"></datalist><datalist id="tMatList"><option value="compost"><option value="fumier"><option value="fiente"></datalist>
+  <datalist id="tCliList"></datalist><datalist id="tDonList"></datalist><datalist id="tMarList"></datalist><datalist id="tMatList"><option value="compost"><option value="fumier"><option value="fiente"></datalist>
 </section>
 
 <section class="view" id="v-tableau">
@@ -697,7 +697,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label>Contact<input name="contactNom" placeholder="Nom de la personne" autocomplete="off"></label>
   <label>Téléphone<input name="tel" type="tel" inputmode="tel" autocomplete="off"></label>
   <label>E-mail<input name="email" type="email" inputmode="email" autocomplete="off"></label>
-  <label>Commune<input name="commune" autocomplete="off"></label>
+  <label class="acw">Commune<input name="commune" placeholder="Commence à taper" autocomplete="off"></label>
   <label>Marchandise<input name="marchandise" list="tpMarList" placeholder="paille, céréales, fumier…" autocomplete="off"></label>
   <label>Volume / fréquence<input name="volume" placeholder="ex. 20 camions par an" autocomplete="off"></label>
   <label class="w">Prochaine relance<input type="date" name="relance"></label>
@@ -751,11 +751,11 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w" id="tChW">Chauffeur<select name="chauffeur"></select></label>
   <label class="w" id="tChAW" hidden>Nom du chauffeur<input name="chauffeurAutre" list="tChList" placeholder="ex. Emmanuel, Pierre…"></label><datalist id="tChList"></datalist>
   <label class="w tPerso">Chargement chez (fournisseur)<select name="four" required></select></label>
-  <label class="w" id="tFAW" hidden>Nom du fournisseur<input name="fourAutre" placeholder="Nom et commune"></label>
+  <label class="w acw" id="tFAW" hidden>Nom du fournisseur<input name="fourAutre" placeholder="Nom, commune" autocomplete="off"></label>
   <label class="w tPerso">Livré à (client)<input name="client" list="tCliList" required placeholder="Nom du client"></label>
   <label class="w tTiers">Client (donneur d'ordre)<input name="donneur" list="tDonList" placeholder="Pour qui on transporte"></label>
-  <label class="w tTiers">Lieu de chargement<input name="lieuC" list="tLieuList" placeholder="Entreprise, adresse, commune"></label>
-  <label class="w tTiers">Lieu de livraison<input name="lieuL" list="tLieuList" placeholder="Entreprise, adresse, commune"></label>
+  <label class="w tTiers acw">Lieu de chargement<input name="lieuC" placeholder="Entreprise, commune" autocomplete="off"></label>
+  <label class="w tTiers acw">Lieu de livraison<input name="lieuL" placeholder="Entreprise, commune" autocomplete="off"></label>
   <label class="w tTiers">Marchandise<input name="marchandise" list="tMarList" placeholder="ex. engrais en big bags, palettes, céréales…"></label>
   <label class="tTiers">Quantité (palettes, big bags…)<input name="quantite" placeholder="facultatif"></label>
   <label id="tTyW">Type de paille<select name="typeP"><option value="">—</option><option value="blé">Blé</option><option value="orge">Orge</option><option value="colza">Colza</option><option value="autre">Autre</option></select></label>
@@ -1536,6 +1536,33 @@ function addrAC(fm){const box=document.createElement('div');box.className='ac';b
       else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();box.hidden=true}})}}
 const llPick=(fm,o)=>{const l=fm._ll;return l&&l.commune===o.commune&&l.cp===o.cp&&l.adresse===(o.adresse||'')?l:null};
 addrAC($('#fF'));addrAC($('#fCT'));
+/* aide sur une seule case. type 'municipality' = communes seulement.
+   suite : 'libre' = « Entreprise, commune » (on cherche après la dernière virgule, sinon tout le texte), 'virgule' = seulement après une virgule.
+   deja(q) : lieux déjà utilisés, proposés en premier. choix(f) : appelé avec le résultat choisi. */
+function lieuAC(inp,{type='',suite='',deja=null,choix=null}={}){const box=document.createElement('div');box.className='ac';box.hidden=true;box.setAttribute('role','listbox');inp.setAttribute('autocomplete','off');inp.parentElement.append(box);
+  let tm=null,seq=0,items=[],sel=-1;
+  const cut=()=>{const v=inp.value,i=suite?v.lastIndexOf(','):-1;return{av:i<0?'':v.slice(0,i+1)+' ',q:(suite==='virgule'&&i<0?'':v.slice(i+1)).trim()}};
+  const close=()=>{seq++;clearTimeout(tm);box.hidden=true};
+  const pick=x=>{close();inp.value=x.v!==undefined?x.v:cut().av+x.n;if(choix)choix(x.f||null)};
+  const show=L=>{items=L;sel=-1;box.hidden=!L.length;
+    box.innerHTML=L.map((x,i)=>`<button type="button" role="option" data-i="${i}"><strong>${esc(x.n)}</strong><small>${esc(x.s)}</small></button>`).join('');
+    box.querySelectorAll('button').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();pick(items[+b.dataset.i])};b.onclick=e=>e.preventDefault()})};
+  const toX=f=>{const p=f.properties,m=p.type==='municipality',dep=String(p.context||'').split(',').slice(1).join(',').trim();
+    return{f,n:m?p.city||p.name:p.label,s:(m?[p.postcode,dep]:[dep]).filter(Boolean).join(' · ')}};
+  inp.addEventListener('input',()=>{clearTimeout(tm);const my=++seq,{q}=cut(),A0=deja?deja(inp.value.trim()):[];show(A0);if(q.length<3)return;
+    tm=setTimeout(async()=>{try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=6&autocomplete=1&lat=48.75&lon=-0.57&q='+encodeURIComponent(q)+(type?'&type='+type:'')).then(r=>r.json());
+      if(my===seq&&document.activeElement===inp)show([...A0,...(j.features||[]).map(toX)])}catch(e){}},220)});
+  inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)close()},200));
+  inp.addEventListener('keydown',e=>{if(box.hidden||!items.length)return;const B=box.querySelectorAll('button');
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=e.key==='ArrowDown'?(sel+1)%items.length:(sel<=0?items.length:sel)-1;B.forEach((b,i)=>b.classList.toggle('on',i===sel));B[sel].scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'&&sel>=0){e.preventDefault();pick(items[sel])}
+    else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}})}
+/* livraisons : lieux déjà saisis, puis adresses et communes */
+const lieuxDeja=q=>{if(q.length<2)return[];const n=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return[...new Set(TR.filter(t=>catOf(t)==='tiers').flatMap(t=>[t.lieuC,t.lieuL]).filter(Boolean))].filter(l=>n(l).includes(n(q))&&l!==q).sort().slice(0,4).map(l=>({v:l,n:l,s:'Déjà utilisé'}))};
+{const fm=$('#fT');lieuAC(fm.lieuC,{suite:'libre',deja:lieuxDeja});lieuAC(fm.lieuL,{suite:'libre',deja:lieuxDeja});lieuAC(fm.fourAutre,{type:'municipality',suite:'virgule'})}
+{const fm=$('#fTP');lieuAC(fm.commune,{type:'municipality',choix:f=>{fm._ll=f?{commune:fm.commune.value,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}:null}})}
+lieuAC($('#tpVille'),{type:'municipality',choix:()=>$('#tpVille').dispatchEvent(new Event('change'))});
 
 /* ---------- rubriques et droits ---------- */
 const RUB={
@@ -2007,7 +2034,7 @@ function drawTP(){const el=$('#tpL');if(!el)return;const n={todo:0};TP.forEach(p
     c.querySelector('.cr').onclick=()=>openTX(p);c.querySelector('.ef').onclick=()=>openTP(p.id);
     {const lv=c.querySelector('.lv');if(lv)lv.onclick=()=>{location.hash='t-tiers';setTimeout(()=>{openT(null);const fm=$('#fT');if(fm.donneur)fm.donneur.value=p.nom||'';if(fm.marchandise&&p.marchandise)fm.marchandise.value=p.marchandise},150)}}
     {const cs=c.querySelector('.cs');if(cs)cs.onchange=e=>{const v=e.target.value,o={...p,etape:v,hist:[...(p.hist||[]),{d:today(),s:TPE[v].l}].slice(-60)};if(v==='non')o.relance='';tpPut(o);toast(p.nom+' : '+TPE[v].l,()=>tpPut(p))}}})}
-function openTP(id){const p=TP.find(x=>x.id===id),fm=$('#fTP');tpEdit=id;fm.reset();
+function openTP(id){const p=TP.find(x=>x.id===id),fm=$('#fTP');tpEdit=id;fm.reset();fm._ll=null;
   fm.etape.innerHTML=Object.entries(TPE).map(([k,v])=>`<option value="${k}">${esc(v.l)}</option>`).join('');
   $('#dTPt').textContent=p?p.nom:'Nouveau prospect';$('#delTP').hidden=!p;
   ['nom','sorte','contactNom','tel','email','commune','marchandise','volume','relance','notes'].forEach(k=>fm[k].value=p?p[k]||'':'');fm.etape.value=p?tpEt(p):'afaire';
@@ -2019,7 +2046,7 @@ $('#delTP').onclick=()=>{const p=TP.find(x=>x.id===tpEdit);if(!p||!confirm('Supp
 $('#fTP').onsubmit=e=>{e.preventDefault();const fm=e.target,old=TP.find(x=>x.id===tpEdit);const nom=fm.nom.value.trim();if(!nom){fm.nom.focus();toast("Il manque le nom de l'entreprise.");return}
   const o={...(old||{id:uid(),cree:today(),hist:[]})};['nom','sorte','contactNom','tel','email','commune','marchandise','volume','relance','notes','etape'].forEach(k=>o[k]=fm[k].value.trim());
   if(old&&tpEt(old)!==o.etape)o.hist=[...(old.hist||[]),{d:today(),s:TPE[o.etape].l}].slice(-60);
-  if(!old||old.commune!==o.commune){o.lat=null;o.lon=null}
+  const ll=fm._ll&&fm._ll.commune===o.commune?fm._ll:null;if(ll){o.lat=ll.lat;o.lon=ll.lon}else if(!old||old.commune!==o.commune){o.lat=null;o.lon=null}
   $('#dTP').close();tpPut(o);toast(old?'Fiche enregistrée · '+nom:'Prospect ajouté · '+nom);if(o.commune&&o.lat==null)tpGeo(o)};
 async function tpGeo(p){try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?type=municipality&limit=1&q='+encodeURIComponent(p.commune)).then(r=>r.json());
   const f=j.features&&j.features[0];if(!f)return false;const cur=TP.find(x=>x.id===p.id)||p;if(cur.commune!==p.commune)return false;
@@ -2053,7 +2080,7 @@ $('#fTX').onsubmit=e=>{e.preventDefault();const p=tpX;if(!p)return;const fm=e.ta
 $('#tpQ').oninput=e=>{tpQ=e.target.value.trim();tpAll=false;drawTP()};
 {const Q=[['Coopératives','coopérative agricole'],['Négoces','négoce agricole'],['Méthaniseurs','méthanisation'],['ETA','entreprise de travaux agricoles'],['Centres équestres','centre équestre'],['Transporteurs','transport routier de marchandises'],['Agroalimentaire','industrie agroalimentaire']];
   const draw=()=>{const v=$('#tpVille').value.trim();$('#tpMaps').innerHTML=Q.map(([l,k])=>`<a class="chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/${encodeURIComponent(k+(v?' près de '+v:''))}">${esc(l)}</a>`).join('')};
-  $('#tpVille').oninput=draw;draw()}
+  $('#tpVille').oninput=$('#tpVille').onchange=draw;draw()}
 /* ---------- TRANSPORT : optimisation (admin) ---------- */
 /* une seule table : k='dep' lieu de départ, k='tr' transport à faire, id 'params' réglages. Rien n'est enregistré du calcul : il est refait à chaque changement. */
 var OP=[];let opEdit=null,opKind='tr',opmap=null,oplayer=null,opFitK='';
@@ -2237,7 +2264,7 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
   $('#tSai').innerHTML=SY.map(y=>`<option value="${y}">Saison ${y}</option>`).join('')+'<option value="tout">Toutes les saisons</option>';$('#tSai').value=tSai;
   const base=tBase=TR.filter(t=>catOf(t)===tCat&&(!tChSel||t.chauffeur===tChSel)&&(!prod||t.produit===prod)&&(tiers||tSai==='tout'||!t.date||tSaiOf(t)===tSai));
   const uniq=f=>[...new Set(TR.filter(t=>catOf(t)==='tiers').map(f).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');
-  $('#tDonList').innerHTML=uniq(t=>t.donneur);$('#tLieuList').innerHTML=[...new Set(TR.filter(t=>catOf(t)==='tiers').flatMap(t=>[t.lieuC,t.lieuL]).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');$('#tMarList').innerHTML=uniq(t=>t.marchandise);
+  $('#tDonList').innerHTML=uniq(t=>t.donneur);$('#tMarList').innerHTML=uniq(t=>t.marchandise);
   const n={todo:base.filter(t=>t.statut!=='livre').length,ok:base.filter(t=>t.statut==='livre').length};
   $('#tSt').innerHTML=[['todo','À faire'],['ok','Livrées']].map(([k,l])=>`<button type="button" class="chip" aria-pressed="${tSt===k}" data-k="${k}">${l} · ${n[k]}</button>`).join('');
   $('#tSt').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{tSt=b.dataset.k;drawT()});

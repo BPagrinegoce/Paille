@@ -2055,15 +2055,15 @@ async function tpGeoAll(){if(tpGeoRun)return;tpGeoRun=true;try{for(const p of TP
 function tpDrawMap(){if(!window.L){$('#tpMap').innerHTML='<p class="empty">La carte ne peut pas se charger ici.</p>';return}
   if(!tpmap){tpmap=L.map('tpMap',{zoomSnap:.5,maxZoom:18}).setView([48.75,-0.57],8);tpmap.attributionControl.setPrefix(false);
     L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}).addTo(tpmap);tplayer=L.featureGroup().addTo(tpmap);try{gpsCtl(tpmap)}catch(e){}}
-  setTimeout(()=>tpmap.invalidateSize(),60);
+  const fit=()=>{tpmap.invalidateSize();if(!tpFit&&tpmap.getSize().x&&tplayer.getLayers().length){tpmap.fitBounds(tplayer.getBounds().pad(.25),{maxZoom:11});tpFit=true}};
+  setTimeout(fit,60);
   tplayer.clearLayers();const q=tpQ.toLowerCase();
   const L2=TP.filter(p=>p.lat!=null&&p.lat!==''&&isFinite(p.lat)&&(!q||[p.nom,p.commune,p.contactNom,p.marchandise,p.sorte].join(' ').toLowerCase().includes(q)));
-  L2.forEach(p=>{const e=tpEt(p),cl=e==='client';
-    const m=L.circleMarker([+p.lat,+p.lon],{radius:cl?10:8,color:cl?'#1f3d0c':'#fff',weight:cl?3:2,fillColor:TPE[e].c,fillOpacity:.95});
+  L2.forEach(p=>{const e=tpEt(p);
+    const m=L.marker([+p.lat,+p.lon],{icon:pinIcon(TPE[e].c),title:p.nom,riseOnHover:true,zIndexOffset:e==='client'?500:0});
     const d=document.createElement('div');d.innerHTML=`<strong>${esc(p.nom)}</strong><br>${esc(TPE[e].l)}${p.commune?' · '+esc(p.commune):''}${p.marchandise?'<br>'+esc(p.marchandise):''}${p.relance&&e!=='non'?'<br>Relance : '+esc(fmtD(p.relance)):''}<div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="btn s p cr">Compte-rendu</button><button type="button" class="btn s ef">Fiche</button></div>`;
     d.querySelector('.cr').onclick=()=>openTX(p);d.querySelector('.ef').onclick=()=>openTP(p.id);
     m.bindPopup(d);m.bindTooltip(p.nom);m.addTo(tplayer)});
-  if(!tpFit&&tplayer.getLayers().length){tpmap.fitBounds(tplayer.getBounds().pad(.25),{maxZoom:11});tpFit=true}
   const sans=TP.filter(p=>p.lat==null||p.lat==='').length;
   $('#tpLg').innerHTML=Object.entries(TPE).map(([k,v])=>`<span><span class="dot" style="background:${v.c}"></span>${esc(v.l)}</span>`).join('')+(sans?`<span>· ${sans} sans commune placée</span>`:'');
   if(TP.some(p=>p.commune&&(p.lat==null||p.lat==='')&&!tpGeoKo.has(p.id+p.commune)))tpGeoAll()}

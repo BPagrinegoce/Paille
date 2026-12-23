@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-23b">
+<meta name="app-version" content="2026-12-23c">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -42,7 +42,7 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 .rub a:hover{border-color:var(--olive);box-shadow:0 2px 10px #0002}
 .rub a b{font:700 30px/1.05 "Barlow Condensed",sans-serif;color:light-dark(var(--green),#eef1e4)}
 .rub a span{color:var(--mute);font-size:15px}
-.rub a.saison{border-top-color:#d6b85c}.rub a.paille{border-top-color:#78843c}.rub a.compost{border-top-color:#6b4f2a}.rub a.transport{border-top-color:#2f6690}.rub a.admin{border-top-color:#073732}
+.rub a.saison{border-top-color:#d6b85c}.rub a.paille{border-top-color:#78843c}.rub a.compost{border-top-color:#6b4f2a}.rub a.vente{border-top-color:#e07a1f}.rub a.transport{border-top-color:#2f6690}.rub a.admin{border-top-color:#073732}
 nav a.back{color:var(--olivel)}
 .acw{position:relative}
 .mpw{display:flex;gap:6px;position:relative}.mpw input{flex:1;min-width:0}.mpb{min-width:46px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
@@ -54,7 +54,11 @@ nav a.back{color:var(--olivel)}
 .adm td label{display:inline-flex;align-items:center;gap:6px;margin-right:14px;white-space:nowrap;min-height:36px}
 .adm input[type=checkbox]{width:18px;height:18px;min-height:18px;accent-color:var(--olive)}
 #cmap{height:min(62vh,600px);min-height:380px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0}
-.placingC #cmap{cursor:crosshair;outline:3px solid var(--olive)}
+.placingC #cmap,.placingV #vmap{cursor:crosshair;outline:3px solid var(--olive)}
+#vmap{height:min(62vh,600px);min-height:380px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0}
+.vsql{padding:12px 14px;border:1.5px solid #e07a1f;border-radius:12px;margin:0 0 14px}
+#vaL .rl{font-size:15px;padding:6px 0}#vaL .rl button{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px}#vaL .rl button:focus-visible{outline:3px solid var(--red)}
+.neg{color:light-dark(#b23a1e,#f5a77a)}
 
 .kpis{max-width:1240px;margin:auto;padding:14px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .kpi b{display:block;font:700 clamp(26px,4vw,38px)/1 "Barlow Condensed",sans-serif;color:light-dark(var(--green),var(--olivel))}
@@ -267,6 +271,58 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
     <button class="btn p" id="addCV">+ Vente</button>
   </div>
   <div class="scroll"><table class="stack tbl" id="tCM"></table></div>
+</section>
+
+<section class="view" id="v-v-tableau">
+  <p class="vsql" hidden></p>
+  <div class="bar"><h2>Vente · tableau de bord</h2><select id="vYear" style="max-width:200px" aria-label="Saison"></select></div>
+  <div class="dk" id="vK"></div>
+  <div class="dg">
+    <div class="pn"><h3>Meilleurs clients</h3><div id="vTop"></div></div>
+    <div class="pn"><h3>Par type de paille</h3><div id="vTy"></div><h3 style="margin-top:18px">D'où vient la paille vendue</h3><div id="vOr"></div></div>
+    <div class="pn"><h3>À livrer</h3><div id="vLiv"></div></div>
+    <div class="pn"><h3>À encaisser</h3><div id="vEnc"></div></div>
+  </div>
+</section>
+
+<section class="view" id="v-v-carte">
+  <p class="vsql" hidden></p>
+  <div class="bar"><h2>Carte des clients</h2><div class="chips" id="vSt"></div></div>
+  <div class="mapwrap">
+    <div id="vmap" role="region" aria-label="Carte des clients"></div>
+    <div class="side" id="vList"></div>
+  </div>
+  <p class="note" id="vNote" hidden></p>
+</section>
+
+<section class="view" id="v-v-clients">
+  <p class="vsql" hidden></p>
+  <div class="bar"><h2>Clients</h2>
+    <input id="vq" type="search" placeholder="Rechercher (nom, commune, paille…)" aria-label="Rechercher un client" style="max-width:320px">
+    <button class="btn p" id="addVC">+ Client</button>
+  </div>
+  <div class="scroll"><table class="stack tbl" id="tVC"></table></div>
+</section>
+
+<section class="view" id="v-v-ventes">
+  <p class="vsql" hidden></p>
+  <div class="bar"><h2>Liste des ventes</h2>
+    <select id="vvYear" style="max-width:200px" aria-label="Saison"></select>
+    <select id="vvSt" style="max-width:200px" aria-label="Statut"><option value="">Tous les statuts</option><option value="prevu">Prévu</option><option value="livre">Livré</option><option value="facture">Facturé</option><option value="paye">Payé</option></select>
+    <button class="btn p" id="addVV">+ Vente</button>
+  </div>
+  <div class="scroll"><table class="stack tbl" id="tVV"></table></div>
+</section>
+
+<section class="view" id="v-v-revente">
+  <p class="vsql" hidden></p>
+  <div class="bar"><h2>Achat-revente</h2>
+    <select id="vaYear" style="max-width:200px" aria-label="Saison"></select>
+    <button class="btn p" id="addVA">+ Achat de paille faite</button>
+  </div>
+  <p class="note" style="margin:-6px 0 12px">La paille que tu achètes déjà pressée pour la revendre. Chaque achat est un lot : tu vois ce qu'il en reste et ce que tu gagnes dessus.</p>
+  <div class="dk" id="vaK"></div>
+  <div class="cards" id="vaL"></div>
 </section>
 
 <section class="view" id="v-t-tableau">
@@ -646,6 +702,75 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
     <button class="btn p" value="ok">Enregistrer</button>
   </div>
 </form></dialog>
+<dialog id="dVC"><form method="dialog" id="fVC">
+  <h3 id="dVCt">Client</h3>
+  <label class="w">Nom / entreprise<input name="nom" required autocomplete="off"></label>
+  <label>Statut<select name="statut"><option value="client">Client</option><option value="prospect">Prospect</option></select></label>
+  <label>Paille recherchée<input name="paille" placeholder="blé, orge, 120x90…" autocomplete="off"></label>
+  <label>Téléphone<input name="tel" type="tel"></label>
+  <label>E-mail<input name="email" type="email"></label>
+  <label class="w acw">Adresse<span class="mpw"><input name="adresse" placeholder="Commence à taper, puis choisis dans la liste"><button type="button" class="mpb" title="Choisir sur la carte" aria-label="Choisir l'adresse sur la carte">🗺️</button></span></label>
+  <label class="acw">Commune<input name="commune"></label>
+  <label>Code postal<input name="cp" inputmode="numeric"></label>
+  <label>Besoin par an (t)<input name="besoin" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label>Prix habituel (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label class="w">Notes<textarea name="notes" style="min-height:60px"></textarea></label>
+  <div class="w note" id="vGeo"></div>
+  <div class="act">
+    <button type="button" class="btn del" id="delVC">Supprimer</button>
+    <button type="button" class="btn" id="placeVC">Placer sur la carte</button>
+    <button type="button" class="btn" id="histVC">Historique</button>
+    <button type="button" class="btn" id="cancelVC">Annuler</button>
+    <button class="btn p" value="ok">Enregistrer</button>
+  </div>
+</form></dialog>
+
+<dialog id="dVV"><form method="dialog" id="fVV">
+  <h3 id="dVVt">Vente</h3>
+  <label class="w">Client<select name="cid" required></select></label>
+  <label id="vvN1" hidden>Nom du nouveau client<input name="nvNom" autocomplete="off"></label>
+  <label id="vvN2" class="acw" hidden>Sa commune<input name="nvCom" placeholder="Commence à taper" autocomplete="off"></label>
+  <label class="w">Paille vendue<select name="lot"></select></label>
+  <label>Date<input name="date" type="date" required></label>
+  <label>Type de paille<select name="type"><option value="blé">Blé</option><option value="orge">Orge</option><option value="colza">Colza</option><option value="autre">Autre</option></select></label>
+  <label>Tonnage (t)<input name="t" type="number" min="0" step="any" inputmode="decimal" required></label>
+  <label>Nombre de bottes<input name="bottes" type="number" min="0" step="1" inputmode="numeric" placeholder="facultatif"></label>
+  <label>Prix de vente (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label>Transport à ta charge (€)<input name="transport" type="number" min="0" step="any" inputmode="decimal" placeholder="facultatif"></label>
+  <label>Statut<select name="statut"><option value="prevu">Prévu</option><option value="livre">Livré</option><option value="facture">Facturé</option><option value="paye">Payé</option></select></label>
+  <label>Total<input name="total" readonly tabindex="-1"></label>
+  <p class="w" id="vvM" role="status" style="margin:0;font-weight:600"></p>
+  <label class="w">Notes<input name="notes"></label>
+  <div class="act">
+    <button type="button" class="btn del" id="delVV">Supprimer</button>
+    <button type="button" class="btn" id="histVV">Historique</button>
+    <button type="button" class="btn" id="cancelVV">Annuler</button>
+    <button class="btn p" value="ok">Enregistrer</button>
+  </div>
+</form></dialog>
+
+<dialog id="dVA"><form method="dialog" id="fVA">
+  <h3 id="dVAt">Achat de paille faite</h3>
+  <label class="w">Acheté à<input name="four" list="vFourList" placeholder="Nom du vendeur" required autocomplete="off"></label>
+  <label class="acw">Commune<input name="commune" placeholder="Commence à taper" autocomplete="off"></label>
+  <label>Téléphone<input name="tel" type="tel"></label>
+  <label>Date<input name="date" type="date" required></label>
+  <label>Type de paille<select name="type"><option value="blé">Blé</option><option value="orge">Orge</option><option value="colza">Colza</option><option value="autre">Autre</option></select></label>
+  <label>Tonnage (t)<input name="t" type="number" min="0" step="any" inputmode="decimal" required></label>
+  <label>Nombre de bottes<input name="bottes" type="number" min="0" step="1" inputmode="numeric" placeholder="facultatif"></label>
+  <label>Prix d'achat (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label>Transport de l'achat (€)<input name="transport" type="number" min="0" step="any" inputmode="decimal" placeholder="facultatif"></label>
+  <label>Statut<select name="statut"><option value="commande">Commandé</option><option value="enleve">Enlevé</option><option value="paye">Payé</option></select></label>
+  <label>Total<input name="total" readonly tabindex="-1"></label>
+  <label class="w">Notes<input name="notes" placeholder="Format des bottes, qualité, lieu d'enlèvement…"></label>
+  <div class="act">
+    <button type="button" class="btn del" id="delVA">Supprimer</button>
+    <button type="button" class="btn" id="histVA">Historique</button>
+    <button type="button" class="btn" id="cancelVA">Annuler</button>
+    <button class="btn p" value="ok">Enregistrer</button>
+  </div>
+</form></dialog>
+<datalist id="vFourList"></datalist>
 <dialog id="dMP" style="width:min(720px,96vw)"><form method="dialog" id="fMP">
   <h3 style="font-size:24px">Choisir sur la carte</h3>
   <p class="w note" style="margin:-4px 0 0">Touche la carte à l'endroit voulu (tu peux déplacer l'épingle), puis valide.</p>
@@ -1318,8 +1443,8 @@ async function openH(t,id,sub){if(!sb||!id)return;const D=HD[t];
     const who=r.user_email?r.user_email.split('@')[0]:'inconnu';
     return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong>${esc(who)}</strong> ${esc(w)}<br><small class="note">${esc(d)}${r.user_email?' · '+esc(r.user_email):''}</small></div>${ch.length?`<ul style="margin:6px 0 0;padding-left:18px">${ch.join('')}</ul>`:''}</div>`}).join('')}
 /* historique d'une personne (écran Comptes, administrateurs seulement) */
-const HT={parcelles:'Parcelle',fournisseurs:'Fournisseur',achats:'Achat de paille',compost_tiers:'Compost · contact',compost_mvts:'Compost · opération'};
-const hObj=(t,o)=>{o=o||{};return t==='parcelles'?[fNom(o.fid),o.nom,o.saison].filter(Boolean).join(' · '):t==='achats'?[fNom(o.fid),fmtD(o.date),o.t?o.t+' t':''].filter(Boolean).join(' · '):t==='compost_mvts'?[o.sens==='vente'?'vente':'achat',fmtD(o.date),o.t?o.t+' t':''].filter(Boolean).join(' · '):o.nom||''};
+const HT={parcelles:'Parcelle',fournisseurs:'Fournisseur',achats:'Achat de paille',compost_tiers:'Compost · contact',compost_mvts:'Compost · opération',vente_clients:'Vente · client',vente_ventes:'Vente',vente_achats:'Achat-revente · achat'};
+const hObj=(t,o)=>{o=o||{};return t==='parcelles'?[fNom(o.fid),o.nom,o.saison].filter(Boolean).join(' · '):t==='achats'?[fNom(o.fid),fmtD(o.date),o.t?o.t+' t':''].filter(Boolean).join(' · '):t==='compost_mvts'?[o.sens==='vente'?'vente':'achat',fmtD(o.date),o.t?o.t+' t':''].filter(Boolean).join(' · '):t==='vente_ventes'?[vNom(o.cid),fmtD(o.date),o.t?o.t+' t':''].filter(Boolean).join(' · '):t==='vente_achats'?[o.four,fmtD(o.date),o.t?o.t+' t':''].filter(Boolean).join(' · '):o.nom||''};
 async function openHU(uid_,email,label){if(!sb||!ME.admin)return;
   $('#dHs').textContent='Tout ce que '+label+' a fait (300 derniers changements)';const el=$('#hList');el.innerHTML='<p class="note">Chargement…</p>';$('#dH').showModal();
   let q=sb.from('historique').select('table_nom,action,avant,apres,user_email,fait_le').order('fait_le',{ascending:false}).limit(300);
@@ -1536,7 +1661,7 @@ function addrAC(fm){const box=document.createElement('div');box.className='ac';b
       else if(e.key==='Enter'&&sel>=0){e.preventDefault();pick(items[sel])}
       else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();box.hidden=true}})}}
 const llPick=(fm,o)=>{const l=fm._ll;return l&&l.commune===o.commune&&l.cp===o.cp&&l.adresse===(o.adresse||'')?l:null};
-addrAC($('#fF'));addrAC($('#fCT'));
+addrAC($('#fF'));addrAC($('#fCT'));addrAC($('#fVC'));
 /* aide sur une seule case. type 'municipality' = communes seulement.
    suite : 'libre' = « Entreprise, commune » (on cherche après la dernière virgule, sinon tout le texte), 'virgule' = seulement après une virgule.
    deja(q) : lieux déjà utilisés, proposés en premier. choix(f) : appelé avec le résultat choisi. */
@@ -1570,8 +1695,9 @@ const RUB={
   saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes. Stockage des bottes.',h:'Saison <span>· parcelles et stockage</span>',v:['parcelles','stockage']},
   paille:{t:'Achat de paille',s:'Fournisseurs, achats, carte, messages groupés.',h:'Achats de paille <span>· fournisseurs</span>',v:['tableau','carte','fournisseurs','achats','messages']},
   compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']},
+  vente:{t:'Vente',s:'Clients, ventes de paille, achat-revente et marges.',h:'Vente <span>· paille</span>',v:['v-tableau','v-carte','v-clients','v-ventes','v-revente']},
   transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, autres marchandises, CMR.',h:'Transport <span>· livraisons</span>',v:['t-tableau','t-attrib','t-perso','t-tiers','t-optim','t-prosp']}};
-const VN={stockage:'Stockage',tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-tableau':'Tableau de bord','t-attrib':'Attribution','t-perso':'Paille et compost','t-tiers':'Autres marchandises','t-optim':'Optimisation','t-prosp':'Prospection',admin:'Comptes'};
+const VN={stockage:'Stockage',tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','v-tableau':'Tableau de bord','v-carte':'Carte','v-clients':'Clients','v-ventes':'Liste des ventes','v-revente':'Achat-revente','t-tableau':'Tableau de bord','t-attrib':'Attribution','t-perso':'Paille et compost','t-tiers':'Autres marchandises','t-optim':'Optimisation','t-prosp':'Prospection',admin:'Comptes'};
 let ME={admin:false,rubriques:Object.keys(RUB),nom:'',email:'',ok:false};
 const can=r=>ME.admin||ME.rubriques.includes(r);
 const myRub=()=>Object.keys(RUB).filter(can);
@@ -1603,6 +1729,8 @@ function route(){let v=location.hash.slice(1);if(v==='t-livraisons')v='t-perso';
   if(v==='carte'&&map)setTimeout(()=>map.invalidateSize(),50);
   if(v==='stockage'){try{drawS()}catch(e){console.warn(e)}}
   if(v==='parcelles'){initPMap();setTimeout(()=>{if(pmap){pmap.invalidateSize();if(!pFit&&!pSaved)fitP()}},60)}
+  if(rr==='vente'){try{vRender()}catch(e){console.warn(e)}}
+  if(v==='v-carte'){initVMap();setTimeout(()=>{if(vmap){vmap.invalidateSize();drawVMap()}},60)}
   if(v==='c-carte'){initCMap();setTimeout(()=>{if(cmap){cmap.invalidateSize();drawCMap()}},60)}}
 addEventListener('hashchange',route);
 function drawAcc(){const L=myRub();
@@ -1810,6 +1938,152 @@ function drawCMap(){
   el.querySelectorAll('.pin').forEach(b=>b.onclick=()=>{const t=CT.find(x=>x.id===b.dataset.id);
     if(t&&isFinite(t.lat)&&t.lat!==null&&clayer){cmap.setView([t.lat,t.lon],12);const m=clayer.getLayers().find(l=>l._cid===t.id);m&&m.openPopup()}else openCT(b.dataset.id)})}
 
+/* ---------- vente : clients, ventes, achat-revente (paille achetée déjà faite) ---------- */
+let VCL=[],VVE=[],VAC=[],vcE=null,vvE=null,vaE=null,vY=null,vvY=null,vaY=null,vStF=new Set(),vPlace=null,vmap=null,vlayer=null,vFit=false,vMiss=false;
+const VST={client:{l:'Client',c:'#5a8f29'},prospect:{l:'Prospect',c:'#B1B1B1'}},VSV={prevu:'Prévu',livre:'Livré',facture:'Facturé',paye:'Payé'},VSA={commande:'Commandé',enleve:'Enlevé',paye:'Payé'};
+const vNom=id=>(VCL.find(c=>c.id===id)||{}).nom||'(supprimé)';
+const vSt=c=>VVE.some(v=>v.cid===c.id)?'client':VST[c.statut]?c.statut:'client'; /* un prospect qui a une vente devient client tout seul */
+const vTot=v=>num(v.t)*num(v.prix),vaTot=a=>num(a.t)*num(a.prix)+num(a.transport);
+const vaCpt=a=>num(a.prix)+(num(a.t)?num(a.transport)/num(a.t):0); /* coût de revient à la tonne, transport compris */
+const vaV=id=>VVE.filter(v=>v.lot===id),vaR=a=>num(a.t)-vaV(a.id).reduce((x,v)=>x+num(v.t),0);
+const vaLbl=a=>[a.four,a.type,fmtD(a.date)].filter(Boolean).join(' · ');
+/* marge d'une vente de paille achetée faite ; null si un prix manque */
+function vMar(v){const a=VAC.find(x=>x.id===v.lot);if(!a||!num(v.prix)||!num(a.prix))return null;return vTot(v)-num(v.transport)-num(v.t)*vaCpt(a)}
+const vMarS=L=>L.reduce((x,v)=>x+(vMar(v)||0),0);
+const LKV='paille-vente-v1';
+function vLoadLocal(){try{const o=JSON.parse(localStorage.getItem(LKV)||'{}');VCL=o.C||[];VVE=o.V||[];VAC=o.A||[]}catch(e){}vRender()}
+const vArr=c=>c==='vente_clients'?VCL:c==='vente_ventes'?VVE:VAC;
+const vSave=()=>{try{localStorage.setItem(LKV,JSON.stringify({C:VCL,V:VVE,A:VAC}))}catch(e){}vRender()};
+async function vput(c,o){if(db){try{await db.doc(c+'/'+o.id).set(o);return true}catch(e){toast("Erreur d'enregistrement : "+(e.message||e));return false}}
+  const L=vArr(c),i=L.findIndex(x=>x.id===o.id);i<0?L.push(o):L[i]=o;vSave();return true}
+async function vdel(c,id){if(db){try{await db.doc(c+'/'+id).delete();return true}catch(e){toast('Erreur : '+(e.message||e));return false}}
+  const L=vArr(c),i=L.findIndex(x=>x.id===id);if(i>=0)L.splice(i,1);vSave();return true}
+/* tables pas encore créées dans Supabase : on le dit, et on n'ouvre pas de fiche qui ne pourrait pas être enregistrée */
+function vNoSql(){vMiss=true;document.querySelectorAll('.vsql').forEach(e=>{e.hidden=false;e.innerHTML='<strong>Il reste un réglage à faire, une seule fois.</strong> Copie le contenu du fichier <a href="vente.sql" target="_blank" rel="noopener">vente.sql</a>, colle-le dans Supabase > SQL Editor > New query, clique sur « Run », puis recharge l\'appli.'})}
+const vOk=()=>{if(vMiss)toast('Lance d\'abord vente.sql dans Supabase (SQL Editor)');return !vMiss};
+const vYears=L=>[...new Set([camp(today()),...L.filter(x=>x.date).map(x=>camp(x.date))])].sort().reverse();
+const vYSel=(el,L,cur,all)=>{el.innerHTML=(all?'<option value="tout">Toutes les saisons</option>':'')+vYears(L).map(y=>`<option value="${y}">Saison ${y}</option>`).join('');el.value=cur;if(el.value!==cur)el.value=camp(today());return el.value};
+const vSum=(L,f)=>L.reduce((x,o)=>x+f(o),0),vCls=n=>n<0?' class="neg"':'';
+function vRender(){const y=camp(today());vY=vYSel($('#vYear'),[...VVE,...VAC],vY||y);vvY=vYSel($('#vvYear'),VVE,vvY||y,true);vaY=vYSel($('#vaYear'),VAC,vaY||y,true);
+  drawVD();drawVC();drawVV();drawVA();if(vmap)drawVMap()}
+
+function drawVD(){const L=VVE.filter(v=>camp(v.date)===vY),R=L.filter(v=>VAC.some(a=>a.id===v.lot)),m=vMarS(R),inc=R.filter(v=>vMar(v)===null).length;
+  const enc=VVE.filter(v=>v.statut==='livre'||v.statut==='facture'),liv=VVE.filter(v=>(v.statut||'prevu')==='prevu'),rst=vSum(VAC,a=>Math.max(0,vaR(a)));
+  $('#vK').innerHTML=`<div><b>${fr(vSum(L,v=>num(v.t)),1)} t</b><span>vendues</span><small>${L.length} vente${L.length>1?'s':''}</small></div><div><b>${eur(vSum(L,vTot))}</b><span>chiffre d'affaires</span></div><div><b${vCls(m)}>${eur(m)}</b><span>marge en achat-revente</span>${inc?`<small>${inc} vente${inc>1?'s':''} sans prix, pas comptée${inc>1?'s':''}</small>`:''}</div><div><b>${fr(rst,1)} t</b><span>achetées, pas encore revendues</span></div><div><b>${eur(vSum(enc,vTot))}</b><span>à encaisser</span></div>`;
+  const grp=(k,f)=>Object.entries(L.reduce((o,v)=>{const x=k(v);o[x]=(o[x]||0)+num(v.t);return o},{})).map(([a,b])=>[f(a),b]).sort((a,b)=>b[1]-a[1]);
+  bars($('#vTop'),grp(v=>v.cid,vNom).slice(0,10),'t');bars($('#vTy'),grp(v=>v.type||'non précisé',x=>x),'t');bars($('#vOr'),grp(v=>v.lot?'r':'m',x=>x==='r'?'Achat-revente':'Ma paille'),'t');
+  const row=(v,d)=>`<div class="rl"><span><strong>${esc(vNom(v.cid))}</strong><br><small class="note">${esc([fmtD(v.date),v.type,d?VSV[v.statut]:''].filter(Boolean).join(' · '))}</small></span><span>${d?eur(vTot(v)):fr(num(v.t),1)+' t'}</span></div>`,by=(a,b)=>(a.date||'').localeCompare(b.date||'');
+  $('#vLiv').innerHTML=liv.length?liv.sort(by).map(v=>row(v)).join(''):'<p class="note">Rien à livrer.</p>';
+  $('#vEnc').innerHTML=enc.length?enc.sort(by).map(v=>row(v,1)).join(''):'<p class="note">Rien à encaisser.</p>'}
+
+function drawVC(){const q=$('#vq').value.trim().toLowerCase(),y=camp(today());
+  const L=VCL.filter(c=>!q||[c.nom,c.commune,c.cp,c.paille,c.notes,c.tel].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
+  $('#tVC').innerHTML=`<thead><tr><th>Nom</th><th>Statut</th><th>Commune</th><th>Téléphone</th><th>Paille recherchée</th><th class="n">Vendu ${y}</th><th class="ed"><span class="sr">Actions</span></th></tr></thead><tbody>`+
+   (L.length?L.map(c=>{const V=VVE.filter(v=>v.cid===c.id&&camp(v.date)===y),go=routeOf(c);return `<tr data-id="${esc(c.id)}" style="cursor:pointer"><td><strong>${esc(c.nom)}</strong></td><td><span class="dot" style="background:${VST[vSt(c)].c}"></span>${esc(VST[vSt(c)].l)}</td><td>${esc([c.commune,c.cp].filter(Boolean).join(' '))}</td><td>${telLinks(c.tel)}</td><td>${esc(c.paille||'')}${c.besoin?'<br><small class="note">'+fr(num(c.besoin))+' t par an</small>':''}</td><td class="n">${V.length?fr(vSum(V,v=>num(v.t)),1)+' t<br><small class="note">'+eur(vSum(V,vTot))+'</small>':''}</td><td class="ed">${go?`<a class="edb" href="${esc(go)}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(c.nom)}">${icoGo}</a>`:''}</td></tr>`}).join('')
+   :`<tr><td colspan="7"><div class="empty">${VCL.length?'Aucun résultat.':'Aucun client pour l\'instant. Clique sur « + Client ».'}</div></td></tr>`)+'</tbody>';
+  $('#tVC').querySelectorAll('tr[data-id]').forEach(r=>r.onclick=e=>{if(!e.target.closest('a,button'))openVC(r.dataset.id)})}
+
+function drawVV(){const st=$('#vvSt').value,L=VVE.filter(v=>(vvY==='tout'||camp(v.date)===vvY)&&(!st||(v.statut||'prevu')===st)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  $('#tVV').innerHTML='<thead><tr><th>Date</th><th>Client</th><th>Paille</th><th class="n">Tonnage</th><th class="n">Prix</th><th class="n">Total</th><th class="n">Marge</th><th>Statut</th></tr></thead><tbody>'+
+   (L.length?L.map(v=>{const a=VAC.find(x=>x.id===v.lot),m=vMar(v);return `<tr data-id="${esc(v.id)}" style="cursor:pointer"><td>${esc(fmtD(v.date))}</td><td><strong>${esc(vNom(v.cid))}</strong>${v.notes?'<br><small class="note">'+esc(v.notes)+'</small>':''}</td><td>${esc(v.type||'')}<br><small class="note">${a?'Achetée à '+esc(a.four):v.lot?'achat supprimé':'Ma paille'}</small></td><td class="n">${fr(num(v.t),1)} t${v.bottes?'<br><small class="note">'+fr(num(v.bottes))+' bottes</small>':''}</td><td class="n">${v.prix?fr(num(v.prix),2)+' €/t':''}</td><td class="n">${vTot(v)?eur(vTot(v)):''}</td><td class="n">${m===null?'':`<span${vCls(m)}>${eur(m)}</span>`}</td><td><span class="st ${(v.statut||'prevu')==='prevu'?'a':v.statut==='paye'?'s':'e'}">${esc(VSV[v.statut]||'Prévu')}</span></td></tr>`}).join('')
+     +`<tr><td></td><td colspan="2"><strong>Total</strong></td><td class="n"><strong>${fr(vSum(L,v=>num(v.t)),1)} t</strong></td><td></td><td class="n"><strong>${eur(vSum(L,vTot))}</strong></td><td class="n"><strong>${eur(vMarS(L))}</strong></td><td></td></tr>`
+   :'<tr><td colspan="8"><div class="empty">Aucune vente ici. Clique sur « + Vente ».</div></td></tr>')+'</tbody>';
+  $('#tVV').querySelectorAll('tr[data-id]').forEach(r=>r.onclick=()=>openVV(r.dataset.id))}
+
+function drawVA(){ /* les lots pas finis restent visibles, même d'une saison passée */
+  const L=VAC.filter(a=>vaY==='tout'||camp(a.date)===vaY||vaR(a)>0).sort((a,b)=>(vaR(b)>0)-(vaR(a)>0)||(b.date||'').localeCompare(a.date||''));
+  const V=L.flatMap(a=>vaV(a.id)),m=vMarS(V),t=vSum(V.filter(v=>vMar(v)!==null),v=>num(v.t));
+  $('#vaK').innerHTML=`<div><b>${fr(vSum(L,a=>num(a.t)),1)} t</b><span>achetées</span><small>${eur(vSum(L,vaTot))} transport compris</small></div><div><b>${fr(vSum(V,v=>num(v.t)),1)} t</b><span>revendues</span><small>${eur(vSum(V,vTot))}</small></div><div><b>${fr(vSum(L,a=>Math.max(0,vaR(a))),1)} t</b><span>reste à revendre</span></div><div><b${vCls(m)}>${eur(m)}</b><span>marge</span>${t?`<small>${fr(m/t,2)} €/t</small>`:''}</div>`;
+  $('#vaL').innerHTML=L.length?L.map(a=>{const S=vaV(a.id).sort((x,y)=>(x.date||'').localeCompare(y.date||'')),R=vaR(a),mg=vMarS(S),ok=S.some(v=>vMar(v)!==null);
+    return `<article class="cc" style="--c:${R>0?'#e07a1f':'#5a8f29'}" data-id="${esc(a.id)}"><h4><span>${esc(a.four)}</span><span class="bdg">${esc(VSA[a.statut]||'Commandé')}</span></h4>
+      <div class="why${R>0?'':' ok'}">${R>0?'Reste '+fr(R,1)+' t à revendre':R<0?fr(-R,1)+' t vendues en trop':'Tout est revendu'}</div>
+      <div class="mt"><span>${esc(fmtD(a.date))}</span>${a.commune?`<span>${esc(a.commune)}</span>`:''}<span>${esc(a.type||'')}</span><span>${fr(num(a.t),1)} t${a.bottes?' · '+fr(num(a.bottes))+' bottes':''}</span>${num(a.prix)?`<span>Revient à ${fr(vaCpt(a),2)} €/t</span>`:'<span class="late">Prix d\'achat à compléter</span>'}</div>
+      ${S.length?`<div>${S.map(v=>`<div class="rl"><span><button type="button" data-v="${esc(v.id)}">${esc(vNom(v.cid))}</button></span><span>${fr(num(v.t),1)} t${v.prix?' à '+fr(num(v.prix),2)+' €/t':''}</span></div>`).join('')}</div>`:''}
+      ${ok?`<div><strong>Marge : <span${vCls(mg)}>${eur(mg)}</span></strong></div>`:''}
+      <div class="cact"><button type="button" class="btn p rv"${R>0?'':' hidden'}>Revendre</button><button type="button" class="btn ed">Modifier l'achat</button></div></article>`}).join(''):'<div class="empty" style="grid-column:1/-1">Aucun achat ici. Clique sur « + Achat de paille faite », puis « Revendre » sur sa fiche.</div>';
+  $('#vaL').querySelectorAll('.cc').forEach(c=>{const id=c.dataset.id;c.querySelector('.rv').onclick=()=>openVV(null,id);c.querySelector('.ed').onclick=()=>openVA(id);c.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>openVV(b.dataset.v))})}
+$('#vYear').onchange=e=>{vY=e.target.value;drawVD()};$('#vvYear').onchange=e=>{vvY=e.target.value;drawVV()};$('#vaYear').onchange=e=>{vaY=e.target.value;drawVA()};$('#vvSt').onchange=drawVV;$('#vq').oninput=drawVC;
+
+/* fiche client */
+const VCK=['nom','statut','paille','tel','email','adresse','commune','cp','besoin','prix','notes'];
+function openVC(id){if(!vOk())return;const c=VCL.find(x=>x.id===id)||{statut:'client'},fm=$('#fVC');vcE=id;fm.reset();fm._ll=null;for(const k of VCK)if(c[k]!=null)fm[k].value=c[k];
+  $('#dVCt').textContent=id?'Modifier le client':'Nouveau client';$('#delVC').hidden=$('#placeVC').hidden=!id;$('#histVC').hidden=!id||!sb;
+  $('#vGeo').textContent=id?(itOk(c.lat)?'Placé sur la carte.':'Pas encore placé sur la carte.'):'La position sur la carte sera trouvée automatiquement avec l\'adresse et la commune.';$('#dVC').showModal()}
+$('#addVC').onclick=()=>openVC(null);$('#cancelVC').onclick=()=>$('#dVC').close();
+$('#fVC').onsubmit=async e=>{e.preventDefault();const fm=e.target,old=VCL.find(x=>x.id===vcE),o={...(old||{}),id:vcE||uid()};for(const k of VCK)o[k]=String(fm[k].value).trim();if(!o.nom)return;
+  const mv=!old||['commune','cp','adresse'].some(k=>(old[k]||'')!==o[k]),ll=llPick(fm,o);if(ll){o.lat=ll.lat;o.lon=ll.lon}else if(mv){o.lat=null;o.lon=null}
+  if(!await vput('vente_clients',o))return;$('#dVC').close();toast(old?'Client enregistré':'Client ajouté');if(mv&&o.commune&&!ll)vGeocode(o)};
+$('#delVC').onclick=async()=>{const c=VCL.find(x=>x.id===vcE);if(!c)return;const n=VVE.filter(v=>v.cid===c.id).length;if(n&&!confirm(c.nom+' a '+n+' vente(s). Supprimer quand même le client ?'))return;
+  $('#dVC').close();if(await vdel('vente_clients',c.id))toast(c.nom+' supprimé',()=>vput('vente_clients',c))};
+$('#histVC').onclick=()=>{const c=VCL.find(x=>x.id===vcE);if(c)openH('vente_clients',c.id,c.nom)};
+$('#placeVC').onclick=()=>{const c=VCL.find(x=>x.id===vcE);if(!c)return;$('#dVC').close();vPlace=c.id;document.body.classList.add('placingV');location.hash='v-carte';const n=$('#vNote');n.hidden=false;n.textContent='Clique sur la carte à l\'emplacement de '+c.nom+'.'};
+async function vGeocode(c){try{const g=async(q,t)=>{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent(q)+(t||'')).then(r=>r.json());return j.features&&j.features[0]&&j.features[0].geometry.coordinates};
+    const p=await g([c.adresse,c.commune,c.cp].filter(Boolean).join(' '))||await g([c.commune,c.cp].filter(Boolean).join(' '),'&type=municipality');
+    if(p)await vput('vente_clients',{...(VCL.find(x=>x.id===c.id)||c),lat:+p[1].toFixed(5),lon:+p[0].toFixed(5)});else toast('Adresse introuvable : ouvre la fiche et clique « Placer sur la carte »')}catch(e){toast('Position non trouvée : utilise « Placer sur la carte »')}}
+
+/* vente */
+const VVK=['cid','lot','date','type','t','bottes','prix','transport','statut','notes'];
+function vvCalc(){const fm=$('#fVV'),v={lot:fm.lot.value,t:fm.t.value,prix:fm.prix.value,transport:fm.transport.value};fm.total.value=vTot(v)?eur(vTot(v)):'';
+  const a=VAC.find(x=>x.id===v.lot),el=$('#vvM');if(!a){el.textContent='';return}const m=num(v.t)?vMar(v):null;
+  el.textContent=!num(a.prix)?'Prix d\'achat à compléter sur ce lot pour voir la marge.':m===null?'Revient à '+fr(vaCpt(a),2)+' €/t. Mets le tonnage et le prix pour voir la marge.':'Marge : '+eur(m)+' ('+fr(m/num(v.t),2)+' €/t)';el.classList.toggle('neg',m<0)}
+function openVV(id,lot){if(!vOk())return;const v=VVE.find(x=>x.id===id)||{date:today(),statut:'prevu',lot:lot||''},fm=$('#fVV');vvE=id||null;fm.reset();fm._nv=null;
+  fm.cid.innerHTML='<option value="">Choisir…</option><option value="_new">+ Nouveau client</option>'+[...VCL].sort((a,b)=>a.nom.localeCompare(b.nom)).map(c=>`<option value="${esc(c.id)}">${esc(c.nom)}${c.commune?' · '+esc(c.commune):''}</option>`).join('')+(v.cid&&!VCL.some(c=>c.id===v.cid)?`<option value="${esc(v.cid)}">(client supprimé)</option>`:'');
+  const left=a=>vaR(a)+(id&&a.id===v.lot?num(v.t):0);
+  fm.lot.innerHTML='<option value="">Ma paille (pressée par nous)</option>'+VAC.filter(a=>left(a)>0||a.id===v.lot).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(a=>`<option value="${esc(a.id)}">Achetée à ${esc(vaLbl(a))}, reste ${fr(left(a),1)} t</option>`).join('')+(v.lot&&!VAC.some(a=>a.id===v.lot)?`<option value="${esc(v.lot)}">(achat supprimé)</option>`:'');
+  for(const k of VVK)if(v[k]!=null&&v[k]!=='')fm[k].value=v[k];
+  const setL=()=>{const a=VAC.find(x=>x.id===fm.lot.value);if(a&&a.type)fm.type.value=a.type;vvCalc()};if(!id&&lot)setL();
+  fm.lot.onchange=setL;fm.t.oninput=fm.prix.oninput=fm.transport.oninput=vvCalc;
+  const nv=()=>{const n=fm.cid.value==='_new';$('#vvN1').hidden=$('#vvN2').hidden=!n;fm.nvNom.required=n};nv();
+  fm.cid.onchange=()=>{nv();const c=VCL.find(x=>x.id===fm.cid.value);if(c&&c.prix&&!fm.prix.value)fm.prix.value=c.prix;vvCalc()};
+  vvCalc();$('#dVVt').textContent=id?'Modifier la vente':lot?'Revendre ce lot':'Nouvelle vente';$('#delVV').hidden=!id;$('#histVV').hidden=!id||!sb;$('#dVV').showModal()}
+$('#addVV').onclick=()=>openVV(null);$('#cancelVV').onclick=()=>$('#dVV').close();
+$('#fVV').onsubmit=async e=>{e.preventDefault();const fm=e.target,old=VVE.find(x=>x.id===vvE),o={...(old||{}),id:vvE||uid()};for(const k of VVK)o[k]=String(fm[k].value).trim();
+  const a=VAC.find(x=>x.id===o.lot);if(a){const r=vaR(a)+(old&&old.lot===a.id?num(old.t):0);if(num(o.t)>r+1e-9&&!confirm('Il ne reste que '+fr(r,1)+' t dans ce lot. Enregistrer quand même ?'))return}
+  let nc=null;if(o.cid==='_new'){const nom=fm.nvNom.value.trim();if(!nom)return;const com=fm.nvCom.value.trim(),g=fm._nv&&fm._nv.commune===com?fm._nv:{};nc={id:uid(),nom,statut:'client',commune:com,cp:g.cp||'',lat:g.lat??null,lon:g.lon??null};if(!await vput('vente_clients',nc))return;o.cid=nc.id}
+  if(!await vput('vente_ventes',o)){if(nc)vdel('vente_clients',nc.id);return}
+  if(vvY!=='tout')vvY=camp(o.date);$('#dVV').close();vRender();toast(old?'Vente enregistrée':'Vente ajoutée');if(nc&&nc.commune&&nc.lat===null)vGeocode(nc)};
+$('#delVV').onclick=async()=>{const v=VVE.find(x=>x.id===vvE);if(!v)return;$('#dVV').close();if(await vdel('vente_ventes',v.id))toast('Vente supprimée',()=>vput('vente_ventes',v))};
+$('#histVV').onclick=()=>{const v=VVE.find(x=>x.id===vvE);if(v)openH('vente_ventes',v.id,['Vente',vNom(v.cid),fmtD(v.date)].join(' · '))};
+lieuAC($('#fVV').nvCom,{type:'municipality',choix:f=>{const fm=$('#fVV');fm._nv=f?{commune:fm.nvCom.value.trim(),cp:f.properties.postcode||'',lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}:null}});
+
+/* achat de paille faite */
+const VAK=['four','commune','tel','date','type','t','bottes','prix','transport','statut','notes'];
+function openVA(id){if(!vOk())return;const a=VAC.find(x=>x.id===id)||{date:today(),statut:'commande'},fm=$('#fVA');vaE=id||null;fm.reset();for(const k of VAK)if(a[k]!=null&&a[k]!=='')fm[k].value=a[k];
+  $('#vFourList').innerHTML=[...new Set([...VAC.map(x=>x.four),...F.map(x=>x.nom)].filter(Boolean))].sort().map(n=>`<option value="${esc(n)}">`).join('');
+  const tot=()=>{const v=vaTot({t:fm.t.value,prix:fm.prix.value,transport:fm.transport.value});fm.total.value=v?eur(v):''};fm.t.oninput=fm.prix.oninput=fm.transport.oninput=tot;tot();
+  fm.four.onchange=()=>{const n=fm.four.value.trim(),p=VAC.find(x=>x.four===n)||F.find(x=>x.nom===n);if(p){if(!fm.commune.value)fm.commune.value=p.commune||'';if(!fm.tel.value)fm.tel.value=p.tel||''}};
+  $('#dVAt').textContent=id?'Modifier l\'achat':'Achat de paille faite';$('#delVA').hidden=!id;$('#histVA').hidden=!id||!sb;$('#dVA').showModal()}
+$('#addVA').onclick=()=>openVA(null);$('#cancelVA').onclick=()=>$('#dVA').close();
+$('#fVA').onsubmit=async e=>{e.preventDefault();const fm=e.target,old=VAC.find(x=>x.id===vaE),o={...(old||{}),id:vaE||uid()};for(const k of VAK)o[k]=String(fm[k].value).trim();if(!o.four)return;
+  if(!await vput('vente_achats',o))return;if(vaY!=='tout')vaY=camp(o.date);$('#dVA').close();vRender();toast(old?'Achat enregistré':'Achat ajouté')};
+$('#delVA').onclick=async()=>{const a=VAC.find(x=>x.id===vaE);if(!a)return;const n=vaV(a.id).length;if(n&&!confirm('Ce lot a '+n+' vente(s). Supprimer quand même l\'achat ? Leur marge ne sera plus calculée.'))return;
+  $('#dVA').close();if(await vdel('vente_achats',a.id))toast('Achat supprimé',()=>vput('vente_achats',a))};
+$('#histVA').onclick=()=>{const a=VAC.find(x=>x.id===vaE);if(a)openH('vente_achats',a.id,['Achat',a.four,fmtD(a.date)].join(' · '))};
+lieuAC($('#fVA').commune,{type:'municipality'});
+
+/* carte des clients */
+function initVMap(){if(vmap||!window.L)return;vmap=L.map('vmap',{zoomSnap:.5,maxZoom:18}).setView(HOME,8);vmap.attributionControl.setPrefix(false);if(keepView(vmap,'vente'))vFit=true;
+  const plan=L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}).addTo(vmap),sat=SatL();let on=false;
+  const B=L.control({position:'topright'});B.onAdd=()=>{const b=L.DomUtil.create('button','btn s');b.type='button';b.style.background='var(--card)';b.textContent='Fond : satellite IGN';
+    L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);on=!on;b.textContent=on?'Fond : plan':'Fond : satellite IGN';if(on){plan.remove();sat.addTo(vmap)}else{sat.remove();plan.addTo(vmap)}});L.DomEvent.disableClickPropagation(b);return b};B.addTo(vmap);
+  vlayer=L.featureGroup().addTo(vmap);gpsCtl(vmap);
+  vmap.on('click',e=>{if(!vPlace)return;const c=VCL.find(x=>x.id===vPlace);vPlace=null;document.body.classList.remove('placingV');$('#vNote').hidden=true;
+    if(c)vput('vente_clients',{...c,lat:+e.latlng.lat.toFixed(5),lon:+e.latlng.lng.toFixed(5)}).then(ok=>ok&&toast('Position enregistrée pour '+c.nom))})}
+function drawVMap(){const n={};VCL.forEach(c=>{const s=vSt(c);n[s]=(n[s]||0)+1});
+  $('#vSt').innerHTML=Object.entries(VST).filter(([k])=>n[k]).map(([k,v])=>`<button class="chip" aria-pressed="${vStF.has(k)}" data-k="${k}"><span class="dot" style="background:${v.c}"></span>${esc(v.l)} · ${n[k]}</button>`).join('');
+  $('#vSt').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const k=b.dataset.k;vStF.has(k)?vStF.delete(k):vStF.add(k);drawVMap()});
+  const L2=VCL.filter(c=>!vStF.size||vStF.has(vSt(c))).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
+  if(vlayer){vlayer.clearLayers();L2.filter(c=>itOk(c.lat)&&itOk(c.lon)).forEach(c=>{const m=L.marker([+c.lat,+c.lon],{icon:pinIcon(VST[vSt(c)].c),title:c.nom,riseOnHover:true}),p=document.createElement('div'),V=VVE.filter(v=>v.cid===c.id),tel=telFmt(String(c.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0]);
+      p.innerHTML=`<strong>${esc(c.nom)}</strong><br>${esc([VST[vSt(c)].l,c.paille,V.length?fr(vSum(V,v=>num(v.t)),1)+' t vendues':''].filter(Boolean).join(' · '))}<br>${esc([[c.commune,c.cp].filter(Boolean).join(' '),c.tel].filter(Boolean).join(' · '))}<div class="pact">${tel.replace(/\D/g,'').length>=9?`<a class="pb" href="tel:${esc(tel)}">Appeler</a>`:''}<a class="pb go" href="${esc(routeOf(c))}" target="_blank" rel="noopener">Itinéraire</a><a class="pb ed" href="#v-carte" role="button">Fiche</a></div>`;
+      p.querySelector('.ed').onclick=e=>{e.preventDefault();openVC(c.id)};m.bindPopup(p);m.bindTooltip(esc(c.nom));m._cid=c.id;m.addTo(vlayer)});
+    if(!vFit&&vlayer.getLayers().length&&vmap.getSize().x){vmap.fitBounds(vlayer.getBounds().pad(.3),{maxZoom:11});vFit=true}}
+  const el=$('#vList');el.innerHTML=L2.length?L2.map(c=>`<button class="pin" data-id="${esc(c.id)}"><strong><span class="dot" style="background:${VST[vSt(c)].c}"></span>${esc(c.nom)}</strong><small>${esc([c.commune,c.paille].filter(Boolean).join(' · '))}${itOk(c.lat)?'':' · pas encore placé'}</small></button>`).join(''):'<div class="empty">Aucun client.<br>Ajoute-les dans « Clients ».</div>';
+  el.querySelectorAll('.pin').forEach(b=>b.onclick=()=>{const c=VCL.find(x=>x.id===b.dataset.id);if(c&&itOk(c.lat)&&vlayer){vmap.setView([+c.lat,+c.lon],12);const m=vlayer.getLayers().find(l=>l._cid===c.id);m&&m.openPopup()}else openVC(b.dataset.id)})}
+Object.assign(HD,{
+  vente_clients:{q:'le client',L:{nom:'Nom',statut:'Statut',paille:'Paille recherchée',tel:'Téléphone',email:'E-mail',adresse:'Adresse',commune:'Commune',cp:'Code postal',besoin:'Besoin par an (t)',prix:'Prix habituel (€/t)',notes:'Notes'},v:{statut:v=>(VST[v]||{}).l||v},geo:['lat','lon']},
+  vente_ventes:{q:'la vente',L:{cid:'Client',lot:'Paille vendue',date:'Date',type:'Type de paille',t:'Tonnage (t)',bottes:'Bottes',prix:'Prix de vente (€/t)',transport:'Transport (€)',statut:'Statut',notes:'Notes'},v:{cid:vNom,date:v=>fmtD(v),statut:v=>VSV[v]||v,lot:v=>{const a=VAC.find(x=>x.id===v);return a?vaLbl(a):'(achat supprimé)'}},geo:[]},
+  vente_achats:{q:'l\'achat',L:{four:'Acheté à',commune:'Commune',tel:'Téléphone',date:'Date',type:'Type de paille',t:'Tonnage (t)',bottes:'Bottes',prix:'Prix d\'achat (€/t)',transport:'Transport (€)',statut:'Statut',notes:'Notes'},v:{date:v=>fmtD(v),statut:v=>VSA[v]||v},geo:[]}});
+
 /* ---------- démarrage : base Supabase ---------- */
 route();initMap();render();
 const CFG=window.PAILLE_CONFIG||{};
@@ -1920,7 +2194,7 @@ $('#mpSat').onclick=()=>{if(!mpmap)return;const sat=mpmap.hasLayer(mpSatL);if(sa
 $('#cancelMP').onclick=()=>$('#dMP').close();
 $('#okMP').onclick=()=>{if(!mpRes)return;$('#dMP').close();if(mpCb)mpCb(mpRes)};
 /* bouton carte des fiches (fournisseur, compost, stockage) : remplit adresse, commune, code postal et garde le point exact */
-['#fF','#fCT','#fS'].forEach(id=>{const fm=$(id);const b=fm&&fm.querySelector('.mpb');if(!b)return;
+['#fF','#fCT','#fS','#fVC'].forEach(id=>{const fm=$(id);const b=fm&&fm.querySelector('.mpb');if(!b)return;
   b.onclick=()=>mapPick(fm._ll,r=>{fm.adresse.value=r.adresse;if(fm.commune)fm.commune.value=r.commune;if(fm.cp)fm.cp.value=r.cp;
     fm._ll={lat:r.lat,lon:r.lon,adresse:fm.adresse.value,commune:fm.commune?fm.commune.value:'',cp:fm.cp?fm.cp.value:''}})});
 $('#itMpb').onclick=()=>mapPick(itDepLL?{lat:itDepLL.c[1],lon:itDepLL.c[0]}:null,r=>{$('#itDep').value=r.label;itDepLL={l:r.label,c:[r.lon,r.lat]}});
@@ -2476,7 +2750,7 @@ async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);
   const first=!location.hash||location.hash==='#accueil';
   await loadMe();
   if(ME.tmp)askPw();
-  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}if(can('saison')||can('transport')||ME.admin)want.add('stockages');if(can('saison')||ME.admin)want.add('stock_mvts');if(can('transport')){want.add('transports');tLoadRef();if(ME.admin){want.add('transport_prospects');want.add('transport_optim')}}
+  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}if(can('vente'))['vente_clients','vente_ventes','vente_achats'].forEach(t=>want.add(t));if(can('saison')||can('transport')||ME.admin)want.add('stockages');if(can('saison')||ME.admin)want.add('stock_mvts');if(can('transport')){want.add('transports');tLoadRef();if(ME.admin){want.add('transport_prospects');want.add('transport_optim')}}
   const got=new Set();const done=t=>{got.add(t);if(got.size>=want.size)setSync('Enregistré en ligne')};if(!want.size)setSync('');
   if(want.has('fournisseurs'))db.collection('fournisseurs').onSnapshot(s=>{const fst=!F.length;F=s.docs.map(x=>({...x.data(),id:x.id}));render();done('fournisseurs');if(fst)syncAll()},e=>setSync('Erreur de connexion : '+(e.message||e)));
   if(want.has('achats'))db.collection('achats').onSnapshot(s=>{A=s.docs.map(x=>({...x.data(),id:x.id}));render();done('achats')},e=>{});
@@ -2487,9 +2761,10 @@ async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);
   if(want.has('stock_mvts'))db.collection('stock_mvts').onSnapshot(s=>{SM=s.docs.map(x=>({...x.data(),id:x.id}));drawS();done('stock_mvts')},e=>{done('stock_mvts')});
   if(want.has('transport_prospects'))db.collection('transport_prospects').onSnapshot(s=>{TP=s.docs.map(x=>({...x.data(),id:x.id}));drawTP();done('transport_prospects')},e=>{done('transport_prospects');setSync('Prospection : lance transport-prospection.sql dans Supabase (SQL Editor)')});
   if(want.has('transport_optim'))db.collection('transport_optim').onSnapshot(s=>{OP=s.docs.map(x=>({...x.data(),id:x.id}));drawOP();done('transport_optim')},e=>{done('transport_optim');setSync('Optimisation : lance transport-optimisation.sql dans Supabase (SQL Editor)')});
+  for(const[t,f]of[['vente_clients',L=>VCL=L],['vente_ventes',L=>VVE=L],['vente_achats',L=>VAC=L]])if(want.has(t))db.collection(t).onSnapshot(s=>{f(s.docs.map(x=>({...x.data(),id:x.id})));vRender();done(t)},e=>{done(t);vNoSql()});
   if(want.has('compost_mvts'))db.collection('compost_mvts').onSnapshot(s=>{CM=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_mvts')},e=>{});
   const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=L[0]==='transport'?'t-perso':RUB[L[0]].v[0];else route()}
-if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();tLoadLocal();tpLoadLocal();opLoadLocal();sLoadLocal();drawS();render();cRender();drawT();drawTP();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
+if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();vLoadLocal();tLoadLocal();tpLoadLocal();opLoadLocal();sLoadLocal();drawS();render();cRender();drawT();drawTP();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
 else{
   /* on reste connecté tant qu'on utilise l'appli ; après 7 jours sans l'ouvrir, il faut se reconnecter */
   const IDLE=7*864e5,LA='bp-derniere-activite';

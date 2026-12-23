@@ -120,3 +120,7 @@ Chaque chauffeur active ensuite les notifications sur son téléphone (bouton «
 1. Supabase > SQL Editor > New query : colle `transport-optimisation.sql`, puis « Run ».
 2. Ajoute tes lieux de départ, puis tes transports. L'appli choisit le départ qui fait le moins de km et propose les camions à enchaîner.
 Les km viennent du calcul d'itinéraire gratuit de l'IGN (trajet voiture) : pour un pont bas ou une limite de tonnage, utilise le bouton Itinéraire de la livraison.
+
+## Rubrique Vente (clients, ventes, achat-revente)
+1. Supabase > SQL Editor > New query : colle `vente.sql`, puis « Run ».
+2. Écran Comptes : coche « Vente » pour chaque personne qui doit y accéder (les admins la voient déjà).

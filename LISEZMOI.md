@@ -115,3 +115,8 @@ Une seule fois : Supabase > **Edge Functions** > **Deploy a new function** > **V
 Nom de la fonction : `notifier`. Remplace tout le code par le contenu de `supabase/functions/notifier/index.ts`, puis **Deploy function**.
 Laisse « Verify JWT » activé. Aucune clé à copier : Supabase les fournit lui-même à la fonction.
 Chaque chauffeur active ensuite les notifications sur son téléphone (bouton « Activer les notifications » dans Transport).
+
+## Optimisation des transports (onglet Transport > Optimisation, admins seulement)
+1. Supabase > SQL Editor > New query : colle `transport-optimisation.sql`, puis « Run ».
+2. Ajoute tes lieux de départ, puis tes transports. L'appli choisit le départ qui fait le moins de km et propose les camions à enchaîner.
+Les km viennent du calcul d'itinéraire gratuit de l'IGN (trajet voiture) : pour un pont bas ou une limite de tonnage, utilise le bouton Itinéraire de la livraison.

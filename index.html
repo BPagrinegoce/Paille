@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-21y">
+<meta name="app-version" content="2026-12-23a">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -176,7 +176,7 @@ textarea{min-height:110px;resize:vertical}
 .sbar{height:12px;border-radius:6px;background:light-dark(#eef1e4,#1b302b);overflow:hidden}.sbar i{display:block;height:100%;background:var(--olive);border-radius:6px}
 .sbig{font:700 30px/1 "Barlow Condensed",sans-serif;color:light-dark(var(--green),var(--olivel))}
 .styp{display:flex;flex-wrap:wrap;gap:4px}
-#tpMap{height:min(58vh,540px);min-height:340px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0;margin-bottom:8px}
+#tpMap,#opMap{height:min(58vh,540px);min-height:340px;border-radius:12px;background:var(--sea);border:1.5px solid var(--line);z-index:0;margin-bottom:8px}
 .tpLg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin-bottom:14px}.tpLg span{display:inline-flex;align-items:center;gap:5px}
 #v-t-prosp a.chip{text-decoration:none;color:inherit}
 .tpw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tpw input{max-width:200px}
@@ -278,6 +278,26 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
   <p class="note" style="margin:-6px 0 12px">Choisis le chauffeur de chaque livraison, puis appuie sur « Envoyer » : il reçoit une notification sur son téléphone avec son travail.</p>
   <div id="taSend" class="chips" style="margin-bottom:12px"></div>
   <div class="scroll"><table class="stack tbl" id="taT"></table></div>
+</section>
+
+<section class="view" id="v-t-optim">
+  <div class="bar"><h2>Optimisation</h2><button class="btn" type="button" id="opNewD">+ Lieu de départ</button><button class="btn p" type="button" id="opNew">+ Transport</button></div>
+  <p class="note" style="margin:-6px 0 12px">Ajoute un achat de paille ou un transport à faire : l'appli choisit le départ qui fait le moins de km et cherche les camions à enchaîner pour rouler moins à vide. Tout se recalcule tout seul.</p>
+  <div class="dk" id="opK"></div>
+  <p class="note" id="opMsg" role="status" style="font-weight:600"></p>
+  <div class="scroll"><table class="stack tbl" id="opT"></table></div>
+  <div class="dg" style="margin-top:16px">
+    <div class="pn"><h3>Lieux de départ</h3><p class="note" style="margin:4px 0 8px">« Camions » : le nombre à faire partir de ce lieu. Laisse vide si l'appli peut choisir.</p><div id="opD"></div></div>
+    <div class="pn"><h3>Camions à enchaîner</h3><div id="opC"></div></div>
+  </div>
+  <div id="opMap" style="margin-top:16px"></div>
+  <details class="stats" style="margin-top:16px"><summary>Réglages des prix</summary><form class="newf pn" id="opP" onsubmit="return false">
+    <label>Prix au km (€)<input name="pkm" inputmode="decimal"></label>
+    <label>Forfait par camion (€)<input name="fixe" inputmode="decimal"></label>
+    <label>Tonnes par camion<input name="t" inputmode="decimal"></label>
+    <label>Km maximum par tournée<input name="kmMax" inputmode="numeric"></label>
+    <p class="note w" style="margin:0">Prix d'un camion = km aller × prix au km + forfait. Un prix tapé à la main dans la fiche passe avant ce calcul.</p></form></details>
+  <details class="stats" id="opFw" hidden><summary>Transports faits</summary><div id="opF"></div></details>
 </section>
 
 <section class="view" id="v-t-prosp">
@@ -743,6 +763,24 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
     <button type="button" class="btn" id="saveT">Enregistrer</button>
     <button type="button" class="btn p" id="doneT">✓ Livraison faite</button>
   </div>
+</form></dialog>
+<dialog id="dOP"><form method="dialog" id="fOP" novalidate autocomplete="off">
+  <h3 id="dOPt">Transport</h3>
+  <fieldset class="w xres opTr"><legend>Type</legend>
+    <label><input type="radio" name="type" value="paille" checked><span>Achat de paille</span></label>
+    <label><input type="radio" name="type" value="autre"><span>Autre transport</span></label></fieldset>
+  <fieldset class="w xres opTr"><legend>Départ</legend>
+    <label><input type="radio" name="mode" value="auto" checked><span>L'appli choisit</span></label>
+    <label><input type="radio" name="mode" value="fixe"><span>Adresse précise</span></label></fieldset>
+  <label class="w" id="opDepW" style="position:relative"><span id="opDepL">Adresse de départ</span><span class="mpw"><input name="dep" placeholder="Fournisseur, stockage, adresse ou commune"><button type="button" class="mpb" data-f="dep" aria-label="Choisir le départ sur la carte">🗺️</button></span></label>
+  <label class="w opTr" style="position:relative">Adresse d'arrivée<span class="mpw"><input name="arr" placeholder="Client, stockage, adresse ou commune"><button type="button" class="mpb" data-f="arr" aria-label="Choisir l'arrivée sur la carte">🗺️</button></span></label>
+  <label>Nombre de camions <small class="note" id="opNbH"></small><input name="nb" inputmode="numeric"></label>
+  <label class="opTr">Tonnes par camion<input name="t" inputmode="decimal"></label>
+  <label class="opTr">Prix par camion (€)<input name="prix" inputmode="decimal" placeholder="calculé"></label>
+  <label class="opTr">Date<input name="date" type="date"></label>
+  <label class="w opTr">Note<input name="note" placeholder="facultatif"></label>
+  <p class="w note" id="opErr" role="alert" style="color:light-dark(#b23a1e,#ff9b80);font-weight:600;margin:0" hidden></p>
+  <div class="act"><button type="button" class="btn del" id="delOP">Supprimer</button><button type="button" class="btn" id="cancelOP">Annuler</button><button class="btn p" id="okOP">Enregistrer</button></div>
 </form></dialog>
 <dialog id="dPw"><form method="dialog" id="fPw">
   <h3>Choisis ton mot de passe</h3>
@@ -1492,8 +1530,8 @@ const RUB={
   saison:{t:'Saison',s:'Parcelles : moisson, pressage, bargage, ramassage des bottes. Stockage des bottes.',h:'Saison <span>· parcelles et stockage</span>',v:['parcelles','stockage']},
   paille:{t:'Achat de paille',s:'Fournisseurs, achats, carte, messages groupés.',h:'Achats de paille <span>· fournisseurs</span>',v:['tableau','carte','fournisseurs','achats','messages']},
   compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']},
-  transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, autres marchandises, CMR.',h:'Transport <span>· livraisons</span>',v:['t-tableau','t-attrib','t-perso','t-tiers','t-prosp']}};
-const VN={stockage:'Stockage',tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-tableau':'Tableau de bord','t-attrib':'Attribution','t-perso':'Paille et compost','t-tiers':'Autres marchandises','t-prosp':'Prospection',admin:'Comptes'};
+  transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, autres marchandises, CMR.',h:'Transport <span>· livraisons</span>',v:['t-tableau','t-attrib','t-perso','t-tiers','t-optim','t-prosp']}};
+const VN={stockage:'Stockage',tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','t-tableau':'Tableau de bord','t-attrib':'Attribution','t-perso':'Paille et compost','t-tiers':'Autres marchandises','t-optim':'Optimisation','t-prosp':'Prospection',admin:'Comptes'};
 let ME={admin:false,rubriques:Object.keys(RUB),nom:'',email:'',ok:false};
 const can=r=>ME.admin||ME.rubriques.includes(r);
 const myRub=()=>Object.keys(RUB).filter(can);
@@ -1507,16 +1545,17 @@ async function checkUpd(){try{const t=await fetch('index.html?v='+Date.now(),{ca
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpd()});setTimeout(checkUpd,3000);setInterval(checkUpd,10*60*1000);
 function route(){let v=location.hash.slice(1);if(v==='t-livraisons')v='t-perso';if(!VIEWS.includes(v))v='accueil';
   const r=rubOf(v);if(r==='admin'?!ME.admin:r!=='accueil'&&!can(r)){v='accueil'}
-  if((v==='t-attrib'||v==='t-prosp')&&!(ME.admin||local))v='t-perso';
+  if((v==='t-attrib'||v==='t-prosp'||v==='t-optim')&&!(ME.admin||local))v='t-perso';
   const rr=rubOf(v),R=RUB[rr];
   const vid=v==='t-perso'||v==='t-tiers'?'t-livraisons':v;document.querySelectorAll('section.view').forEach(el=>el.classList.toggle('on',el.id==='v-'+vid));
   if(vid==='t-livraisons'){tCat=v==='t-tiers'?'tiers':'perso';try{drawT()}catch(e){}}
   if(v==='t-tableau'||v==='t-attrib'){try{drawT()}catch(e){}}
+  if(v==='t-optim'){try{drawOP()}catch(e){console.warn(e)}}
   if(v==='t-prosp'){try{drawTP()}catch(e){console.warn(e)}}
   $('#kpis').hidden=rr!=='paille';
   $('#hT').innerHTML=R?R.h:rr==='admin'?'Administration <span>· comptes</span>':'BP Agri Négoce <span>· accueil</span>';
   const many=myRub().length>1||ME.admin;
-  const tabs=(R?R.v:rr==='admin'?['admin']:[]).filter(x=>(x!=='t-attrib'&&x!=='t-prosp')||ME.admin||local);
+  const tabs=(R?R.v:rr==='admin'?['admin']:[]).filter(x=>(x!=='t-attrib'&&x!=='t-prosp'&&x!=='t-optim')||ME.admin||local);
   $('#nav').innerHTML=(rr!=='accueil'&&many?'<a href="#accueil" class="back">← Rubriques</a>':'')+tabs.map(x=>`<a href="#${x}" data-v="${x}"${x===v?' aria-current="page"':''}>${esc(VN[x])}</a>`).join('');
   document.title=(R?R.t:'BP Agri Négoce')+' · BP Agri Négoce';
   if(v==='accueil')drawAcc();
@@ -2003,6 +2042,139 @@ $('#tpQ').oninput=e=>{tpQ=e.target.value.trim();tpAll=false;drawTP()};
 {const Q=[['Coopératives','coopérative agricole'],['Négoces','négoce agricole'],['Méthaniseurs','méthanisation'],['ETA','entreprise de travaux agricoles'],['Centres équestres','centre équestre'],['Transporteurs','transport routier de marchandises'],['Agroalimentaire','industrie agroalimentaire']];
   const draw=()=>{const v=$('#tpVille').value.trim();$('#tpMaps').innerHTML=Q.map(([l,k])=>`<a class="chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/${encodeURIComponent(k+(v?' près de '+v:''))}">${esc(l)}</a>`).join('')};
   $('#tpVille').oninput=draw;draw()}
+/* ---------- TRANSPORT : optimisation (admin) ---------- */
+/* une seule table : k='dep' lieu de départ, k='tr' transport à faire, id 'params' réglages. Rien n'est enregistré du calcul : il est refait à chaque changement. */
+var OP=[];let opEdit=null,opKind='tr',opmap=null,oplayer=null,opFitK='';
+const LKO='paille-transport-optim-v1',OPDEF={pkm:2,fixe:0,t:20,kmMax:650};
+function opLoadLocal(){try{OP=JSON.parse(localStorage.getItem(LKO)||'[]')}catch(e){OP=[]}}
+const opSaveL=()=>{try{localStorage.setItem(LKO,JSON.stringify(OP))}catch(e){}drawOP()};
+async function opPut(o){if(db){try{await db.doc('transport_optim/'+o.id).set(o);return true}catch(e){toast("Erreur d'enregistrement : "+(e.message||e));return false}}
+  const i=OP.findIndex(x=>x.id===o.id);i<0?OP.push(o):OP[i]=o;opSaveL();return true}
+async function opDel(id){if(db){try{await db.doc('transport_optim/'+id).delete()}catch(e){toast('Erreur : '+(e.message||e))}}else{OP=OP.filter(x=>x.id!==id);opSaveL()}}
+const opPar=()=>{const p=OP.find(x=>x.id==='params')||{},r={};for(const k in OPDEF)r[k]=p[k]===undefined||p[k]===''?OPDEF[k]:num(p[k]);if(!(r.t>0))r.t=OPDEF.t;return r};
+const opNb=o=>Math.max(1,Math.round(num(o.nb))||1);
+/* distances : km par la route (IGN), gardés en mémoire sur l'appareil ; en attendant, vol d'oiseau + 30 % */
+const LKK='opt-km-v1';let opKm=(()=>{try{return JSON.parse(localStorage.getItem(LKK)||'{}')}catch(e){return{}}})();
+const opQ=new Map(),opKo=new Set();let opRun=false,opFail=0;
+const opKey=(a,b)=>[a,b].map(p=>(+p.lon).toFixed(4)+','+(+p.lat).toFixed(4)).sort().join(';');
+const opEst=(a,b)=>{const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((+a.lat+ +b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371*1.3};
+function opD(a,b,want){const k=opKey(a,b);if(opKm[k]!==undefined)return opKm[k];const e=opEst(a,b);if(e<1)return e;if(want&&!opKo.has(k))opQ.set(k,1);return e}
+const opSure=(a,b)=>opKm[opKey(a,b)]!==undefined||opEst(a,b)<1;
+async function opPump(){if(opRun||!opQ.size)return;opRun=true;
+  try{let n=0;while(opQ.size&&location.hash==='#t-optim'){const k=opQ.keys().next().value;opQ.delete(k);if(opKm[k]!==undefined||opKo.has(k))continue;
+    const[s,e]=k.split(';'),t0=Date.now();
+    try{const r=await fetch('https://data.geopf.fr/navigation/itineraire?resource=bdtopo-osrm&profile=car&optimization=fastest&getSteps=false&getBbox=false&distanceUnit=kilometer&timeUnit=minute&start='+s+'&end='+e);
+      if(!r.ok)throw new Error(r.status);const j=await r.json(),d=+j.distance;if(!(d>=0))throw new Error('distance');opKm[k]=Math.round(d*10)/10;opFail=0}
+    catch(x){opKo.add(k);if(++opFail>=4){opQ.forEach((_,q)=>opKo.add(q));opQ.clear();break}}
+    if(++n%8===0){opSaveKm();drawOP()}
+    await new Promise(r=>setTimeout(r,Math.max(0,280-(Date.now()-t0))))}}
+  finally{opRun=false;opSaveKm();drawOP()}}
+const opSaveKm=()=>{try{const K=Object.keys(opKm);if(K.length>4000)K.slice(0,1000).forEach(k=>delete opKm[k]);localStorage.setItem(LKK,JSON.stringify(opKm))}catch(e){}};
+/* 1) quel départ pour quel transport : le total de km le plus bas, en respectant le nombre de camions demandé par lieu (flot de coût minimal) */
+function opAssign(deps,trs,caps,dist){const D=deps.length,T=trs.length,S=D+T,Z=S+1,N=Z+1,G=Array.from({length:N},()=>[]);
+  const add=(u,v,c,w)=>{G[u].push({v,c,w,r:G[v].length});G[v].push({v:u,c:0,w:-w,r:G[u].length-1})};
+  trs.forEach((t,j)=>{add(S,D+j,opNb(t),0);deps.forEach((d,i)=>add(D+j,i,opNb(t),dist(d,t)))});
+  deps.forEach((d,i)=>caps[i]===null?add(i,Z,1e6,0):caps[i]>0&&add(i,Z,caps[i],-1e6));
+  for(;;){const C=Array(N).fill(Infinity),P=Array(N).fill(null);C[S]=0;const q=[S],inq=Array(N).fill(false);
+    while(q.length){const u=q.shift();inq[u]=false;G[u].forEach((e,i)=>{if(e.c>0&&C[u]+e.w<C[e.v]-1e-6){C[e.v]=C[u]+e.w;P[e.v]=[u,i];if(!inq[e.v]){inq[e.v]=true;q.push(e.v)}}})}
+    if(C[Z]===Infinity)break;let f=Infinity;for(let v=Z;v!==S;v=P[v][0])f=Math.min(f,G[P[v][0]][P[v][1]].c);
+    for(let v=Z;v!==S;v=P[v][0]){const e=G[P[v][0]][P[v][1]];e.c-=f;G[v][e.r].c+=f}}
+  return trs.map((t,j)=>{const out=[];let left=0;for(const e of G[D+j]){if(e.v===S)left=opNb(t)-e.c;else if(e.v<D){const n=G[e.v][e.r].c;if(n>0)out.push({i:e.v,n})}}return{out,left}})}
+/* 2) enchaînements : après une livraison, aller charger le transport suivant plutôt que rentrer à vide */
+function opChain(loads,kmMax,dist){let T=loads.map(l=>({L:[l],km:l.km+dist(l.a,l.d)}));
+  for(;;){let best=null;for(let p=0;p<T.length;p++)for(let q=p+1;q<T.length;q++){const A=T[p].L,B=T[q].L;
+      for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++){const a=A[i],an=A[(i+1)%A.length],b=B[j],bn=B[(j+1)%B.length];
+        const g=dist(a.a,an.d)+dist(b.a,bn.d)-dist(a.a,bn.d)-dist(b.a,an.d);if(g<15||(best&&g<=best.g))continue;const km=T[p].km+T[q].km-g;if(km<=kmMax)best={g,p,q,i,j,km}}}
+    if(!best)break;const{p,q,i,j,km}=best,A=T[p].L,B=T[q].L,rot=(X,k)=>[...X.slice(k),...X.slice(0,k)];
+    T[p]={L:[...rot(A,(i+1)%A.length),...rot(B,(j+1)%B.length)],km};T.splice(q,1)}
+  return T}
+const opPt=p=>p&&p.lat!==''&&p.lat!=null&&isFinite(p.lat)&&isFinite(p.lon);
+function opCalc(){const par=opPar(),deps=OP.filter(o=>o.k==='dep'&&opPt(o.p)).sort((a,b)=>String(a.cree||'').localeCompare(String(b.cree||''))||a.id.localeCompare(b.id)),trs=OP.filter(o=>o.k==='tr'&&!o.fait&&opPt(o.arr)).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')||String(a.id).localeCompare(String(b.id)));
+  const fix=trs.filter(t=>opPt(t.dep)),auto=trs.filter(t=>!opPt(t.dep));
+  const caps=deps.map(d=>{if(d.nb===undefined||d.nb===''||d.nb===null)return null;const used=fix.filter(t=>opEst(t.dep,d.p)<3).reduce((s,t)=>s+opNb(t),0);return Math.max(0,Math.round(num(d.nb))-used)});
+  const rows=[],seul=[];const mk=(t,d,n,i)=>{const km=opD(d,t.arr,true),man=t.prix!==undefined&&t.prix!=='',prix=man?num(t.prix):km*par.pkm+par.fixe,ton=num(t.t)||par.t;
+    rows.push({t,d,n,i,km,sure:opSure(d,t.arr),man,prix,ton,alt:i<0?[]:deps.map((x,k)=>({k,l:x.p.label,km:opD(x.p,t.arr)})).filter(x=>x.k!==i).sort((a,b)=>a.km-b.km).slice(0,2)})};
+  if(auto.length&&deps.length)opAssign(deps,auto,caps,(d,t)=>opD(d.p,t.arr,true)).forEach((r,j)=>{r.out.forEach(o=>mk(auto[j],deps[o.i].p,o.n,o.i));if(r.left)seul.push({t:auto[j],n:r.left})});
+  else auto.forEach(t=>seul.push({t,n:opNb(t)}));
+  fix.forEach(t=>mk(t,t.dep,opNb(t),-1));
+  rows.sort((a,b)=>String(a.d.label).localeCompare(String(b.d.label))||a.km-b.km);
+  const loads=rows.flatMap(r=>Array.from({length:r.n},()=>({d:r.d,a:r.t.arr,km:r.km})));
+  const tours=loads.length<=80?opChain(loads,par.kmMax||1e9,(a,b)=>opD(a,b)).filter(x=>x.L.length>1):null;
+  if(tours)tours.forEach(x=>x.L.forEach((l,i)=>{opD(l.a,x.L[(i+1)%x.L.length].d,true);opD(l.a,l.d,true)}));
+  return{par,deps,rows,seul,tours,n:loads.length}}
+const opS=p=>String(p&&p.label||'?');
+function drawOP(){if(!$('#opT')||location.hash!=='#t-optim')return;const R=opCalc(),{par,deps,rows,seul,tours}=R;
+  const km=rows.reduce((s,r)=>s+r.km*r.n,0),eu=rows.reduce((s,r)=>s+r.prix*r.n,0),to=rows.reduce((s,r)=>s+r.ton*r.n,0);
+  const gain=(tours||[]).map(x=>x.L.reduce((s,l)=>s+l.km+opD(l.a,l.d),0)-x.km),g=gain.reduce((a,b)=>a+b,0);
+  $('#opK').innerHTML=[[R.n,'camions à faire'],[fr(km)+' km','chargés (aller)'],[eur(eu),'prix du transport'],[to?fr(eu/to,2)+' €/t':'—','en moyenne'],[fr(g)+' km','à vide évités']].map(([b,l])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(l)}</span></div>`).join('');
+  const est=rows.some(r=>!r.sure),left=seul.reduce((s,x)=>s+x.n,0);
+  $('#opMsg').textContent=[left?(deps.length?`${left} camion${left>1?'s':''} sans départ : augmente le nombre de camions d'un lieu, ou laisse-le vide.`:'Ajoute au moins un lieu de départ pour que l\'appli puisse choisir.'):'',opQ.size||opRun?'Calcul des km par la route…':est?'Les km avec ≈ sont estimés : la route n\'a pas pu être calculée.':''].filter(Boolean).join(' ');
+  const act=t=>`<td class="ed"><button type="button" class="edb ok" title="Marquer comme fait" aria-label="Marquer comme fait : ${esc(opS(t.arr))}">✓</button></td><td class="ed"><button type="button" class="edb mo" title="Modifier" aria-label="Modifier : ${esc(opS(t.arr))}">✎</button></td>`;
+  const inf=t=>[t.type==='autre'?'Autre transport':'Paille',t.date?fmtD(t.date):'',t.note].filter(Boolean).join(' · ');
+  $('#opT').innerHTML='<thead><tr><th>Départ</th><th>Arrivée</th><th class="n">Camions</th><th class="n">Km aller</th><th class="n">Prix / camion</th><th class="n">€/t</th><th class="ed"><span class="sr">Fait</span></th><th class="ed"><span class="sr">Modifier</span></th></tr></thead><tbody>'+
+    (rows.length||seul.length?rows.map(r=>`<tr data-id="${esc(r.t.id)}"><td><strong>${esc(opS(r.d))}</strong>${r.i<0?'<br><small class="note">départ imposé</small>':r.alt.length?`<br><small class="note">sinon ${r.alt.map(a=>esc(a.l)+' '+fr(a.km)+' km').join(', ')}</small>`:''}</td><td><strong>${esc(opS(r.t.arr))}</strong><br><small class="note">${esc(inf(r.t))}</small></td><td class="n">${r.n}</td><td class="n">${r.sure?'':'≈ '}${fr(r.km)}</td><td class="n">${eur(r.prix)}${r.man?'<br><small class="note">prix fixé</small>':''}</td><td class="n"><strong>${(r.prix/r.ton).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} €</strong></td>${act(r.t)}</tr>`).join('')
+      +seul.map(x=>`<tr data-id="${esc(x.t.id)}"><td><strong style="color:light-dark(#b23a1e,#ff9b80)">Pas de départ</strong></td><td><strong>${esc(opS(x.t.arr))}</strong><br><small class="note">${esc(inf(x.t))}</small></td><td class="n">${x.n}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td>${act(x.t)}</tr>`).join('')
+    :'<tr><td colspan="8"><div class="empty">Aucun transport à optimiser. Appuie sur « + Transport ».</div></td></tr>')+'</tbody>';
+  $('#opT').querySelectorAll('tr[data-id]').forEach(r=>{const t=OP.find(x=>x.id===r.dataset.id);
+    r.querySelector('.mo').onclick=()=>openOP('tr',t);
+    r.querySelector('.ok').onclick=()=>{opPut({...t,fait:today()});toast('Transport fait · '+opS(t.arr),()=>opPut(t))}});
+  if(!$('#opD').contains(document.activeElement)){
+    $('#opD').innerHTML=deps.length?`<table class="tbl"><thead><tr><th>Lieu</th><th class="n">Camions</th><th class="n">Prévus</th><th class="ed"><span class="sr">Modifier</span></th></tr></thead><tbody>${deps.map(d=>`<tr data-id="${esc(d.id)}"><td><strong>${esc(opS(d.p))}</strong></td><td class="n"><input class="opN" inputmode="numeric" value="${esc(d.nb??'')}" placeholder="auto" aria-label="Camions à faire partir de ${esc(opS(d.p))}" style="width:76px;text-align:end"></td><td class="n">${rows.filter(r=>opEst(r.d,d.p)<3).reduce((s,r)=>s+r.n,0)}</td><td class="ed"><button type="button" class="edb mo" aria-label="Modifier ${esc(opS(d.p))}">✎</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Aucun lieu de départ.</div>';
+    $('#opD').querySelectorAll('tr[data-id]').forEach(r=>{const d=deps.find(x=>x.id===r.dataset.id);r.querySelector('.mo').onclick=()=>openOP('dep',d);
+      r.querySelector('.opN').onchange=e=>{const v=e.target.value.trim(),n=/^\d+$/.test(v)?String(+v):'';e.target.blur();opPut({...d,nb:n}).then(()=>drawOP())}})}
+  $('#opC').innerHTML=tours===null?'<div class="empty">Trop de camions pour chercher les enchaînements (80 au maximum).</div>':tours.length?tours.map((x,i)=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><strong>Tournée ${i+1}</strong> · ${fr(x.km)} km · <strong>${fr(gain[i])} km à vide évités</strong><ol style="margin:4px 0 0;padding-inline-start:22px">${x.L.map((l,j)=>`<li>${esc(opS(l.d))} → ${esc(opS(l.a))} <small class="note">(${fr(l.km)} km, puis ${fr(opD(l.a,x.L[(j+1)%x.L.length].d))} km à vide)</small></li>`).join('')}</ol></div>`).join(''):`<div class="empty">Rien à enchaîner pour l'instant : aucun retour à vide ne tombe près d'un autre chargement.</div>`;
+  const fm=$('#opP');if(!fm.contains(document.activeElement))for(const k in OPDEF)fm[k].value=String(par[k]).replace('.',',');
+  const F2=OP.filter(o=>o.k==='tr'&&o.fait).sort((a,b)=>b.fait.localeCompare(a.fait));$('#opFw').hidden=!F2.length;
+  $('#opF').innerHTML=F2.slice(0,50).map(t=>`<div data-id="${esc(t.id)}" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(fmtD(t.fait))} · <strong>${esc(opS(t.arr))}</strong> <small class="note">${esc(inf(t))}</small></span><button type="button" class="btn s">Remettre à faire</button></div>`).join('');
+  $('#opF').querySelectorAll('[data-id] button').forEach(b=>b.onclick=()=>{const t=OP.find(x=>x.id===b.parentElement.dataset.id);if(t)opPut({...t,fait:''})});
+  opDrawMap(R);opPump()}
+function opDrawMap({deps,rows}){if(!window.L){$('#opMap').innerHTML='<p class="empty">La carte ne peut pas se charger ici.</p>';return}
+  if(!opmap){opmap=L.map('opMap',{zoomSnap:.5,maxZoom:18}).setView([48.75,-0.57],8);opmap.attributionControl.setPrefix(false);L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}).addTo(opmap);oplayer=L.featureGroup().addTo(opmap)}
+  oplayer.clearLayers();const LB=[...new Set([...deps.map(d=>opS(d.p)),...rows.map(r=>opS(r.d))])],col=l=>['#2f6690','#b23a1e','#5a8f29','#8e5bb5','#e07a1f','#6b604a'][LB.indexOf(l)%6];
+  const tip=s=>{const e=document.createElement('span');e.textContent=s;return e};
+  rows.forEach(r=>{const c=col(opS(r.d)),a=[+r.d.lat,+r.d.lon],b=[+r.t.arr.lat,+r.t.arr.lon];L.polyline([a,b],{color:c,weight:4,opacity:.75}).addTo(oplayer);
+    L.circleMarker(b,{radius:7,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).bindTooltip(tip(opS(r.t.arr)+' · '+fr(r.km)+' km')).addTo(oplayer);
+    if(r.i<0)L.circleMarker(a,{radius:9,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).bindTooltip(tip(opS(r.d))).addTo(oplayer)});
+  deps.forEach(d=>L.circleMarker([+d.p.lat,+d.p.lon],{radius:12,color:'#fff',weight:3,fillColor:col(opS(d.p)),fillOpacity:1}).bindTooltip(tip('Départ : '+opS(d.p))).addTo(oplayer));
+  setTimeout(()=>{opmap.invalidateSize();const k=oplayer.getLayers().length+'|'+rows.length;if(k!==opFitK&&oplayer.getLayers().length){opFitK=k;opmap.fitBounds(oplayer.getBounds().pad(.12),{maxZoom:11})}},60)}
+/* champs d'adresse : fournisseurs, clients, stockages et lieux de départ de l'appli, puis Base Adresse Nationale */
+const opNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function opLieux(q){const L=[...OP.filter(o=>o.k==='dep').map(o=>({n:opS(o.p),s:'Lieu de départ',lat:o.p.lat,lon:o.p.lon})),
+    ...STK.map(x=>({n:x.nom,s:['Stockage',x.commune].filter(Boolean).join(' · '),adr:[x.adresse,x.commune].filter(Boolean).join(' '),lat:x.lat,lon:x.lon})),
+    ...TLIEUX.map(x=>({n:x.nom,s:[x.role==='client'?'Client':'Fournisseur',x.commune].filter(Boolean).join(' · '),adr:[x.adresse,x.commune].filter(Boolean).join(' '),lat:x.lat,lon:x.lon}))];
+  return L.filter(x=>(opPt(x)||x.adr)&&opNorm(x.n+' '+x.s).includes(opNorm(q))).slice(0,5)}
+async function opGeo(q){const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent(q)).then(r=>r.json()),f=j.features&&j.features[0];
+  if(!f||f.properties.score<.4)throw new Error('Adresse introuvable : '+q);return{label:f.properties.label,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}}
+['dep','arr'].forEach(k=>{const inp=$('#fOP')[k],box=document.createElement('div');box.className='ac';box.hidden=true;box.setAttribute('role','listbox');inp.closest('label').append(box);let tm=null,seq=0;
+  const show=L=>{box.hidden=!L.length;box.innerHTML=L.map((x,i)=>`<button type="button" role="option" data-i="${i}"><strong>${esc(x.n)}</strong><small>${esc(x.s)}</small></button>`).join('');
+    box.querySelectorAll('button').forEach(b=>b.onpointerdown=e=>{e.preventDefault();seq++;clearTimeout(tm);const x=L[+b.dataset.i];inp.value=x.n;inp._pt={label:x.n,lat:opPt(x)?+x.lat:null,lon:opPt(x)?+x.lon:null,adr:x.adr||''};box.hidden=true})};
+  inp.addEventListener('input',()=>{inp._pt=null;clearTimeout(tm);const my=++seq,q=inp.value.trim();if(q.length<2){box.hidden=true;return}const A0=opLieux(q);show(A0);if(q.length<3)return;
+    tm=setTimeout(async()=>{try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=6&autocomplete=1&lat=48.75&lon=-0.57&q='+encodeURIComponent(q)).then(r=>r.json());if(my!==seq||document.activeElement!==inp)return;
+      show([...A0,...(j.features||[]).map(f=>({n:f.properties.label,s:f.properties.context||'',lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}))])}catch(e){}},220)});
+  inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,200))});
+$('#fOP').querySelectorAll('.mpb').forEach(b=>b.onclick=()=>{const inp=$('#fOP')[b.dataset.f];mapPick(opPt(inp._pt)?inp._pt:null,r=>{const l=r.label||[r.adresse,r.cp,r.commune].filter(Boolean).join(' ')||'Point sur la carte';inp.value=l;inp._pt={label:l,lat:r.lat,lon:r.lon}})});
+const opModeUI=()=>{$('#opDepW').hidden=opKind==='tr'&&$('#fOP').mode.value==='auto'};
+$('#fOP').querySelectorAll('[name=mode]').forEach(r=>r.onchange=opModeUI);
+function openOP(k,o){const fm=$('#fOP'),d=k==='dep';fm.reset();opKind=k;opEdit=o?o.id:null;$('#opErr').hidden=true;
+  fm.querySelectorAll('.opTr').forEach(e=>e.hidden=d);$('#opDepL').textContent=d?'Adresse du lieu de départ':'Adresse de départ';$('#opNbH').textContent=d?'(vide = l\'appli choisit)':'';
+  $('#dOPt').textContent=d?(o?'Lieu de départ':'Nouveau lieu de départ'):(o?'Transport':'Nouveau transport');$('#delOP').hidden=!o;
+  const dep=o?(d?o.p:o.dep):null,arr=o&&!d?o.arr:null;fm.dep.value=dep?opS(dep):'';fm.dep._pt=dep||null;fm.arr.value=arr?opS(arr):'';fm.arr._pt=arr||null;
+  fm.nb.value=o?o.nb??'':d?'':'1';
+  if(!d){fm.type.value=o&&o.type||'paille';fm.mode.value=dep?'fixe':'auto';fm.t.value=o&&o.t||'';fm.t.placeholder=String(opPar().t).replace('.',',');fm.prix.value=o?o.prix??'':'';fm.date.value=o&&o.date||'';fm.note.value=o&&o.note||''}
+  opModeUI();$('#dOP').showModal();if(!o)(d?fm.dep:fm.arr).focus()}
+$('#opNew').onclick=()=>openOP('tr',null);$('#opNewD').onclick=()=>openOP('dep',null);$('#cancelOP').onclick=()=>$('#dOP').close();
+$('#delOP').onclick=()=>{const o=OP.find(x=>x.id===opEdit);if(!o||!confirm('Supprimer « '+opS(o.p||o.arr)+' » ?'))return;$('#dOP').close();opDel(o.id);toast('Supprimé',()=>opPut(o))};
+$('#fOP').onsubmit=async e=>{e.preventDefault();const fm=$('#fOP'),d=opKind==='dep',er=$('#opErr'),b=$('#okOP');er.hidden=true;b.disabled=true;
+  const where=async(inp,l)=>{const v=inp.value.trim();if(!v)throw new Error('Il manque '+l+'.');const p=inp._pt;if(p&&p.label===v){if(opPt(p))return{label:p.label,lat:+p.lat,lon:+p.lon};return{...await opGeo(p.adr||v),label:v}}return opGeo(v)};
+  const pos=(n,l)=>{const v=fm[n].value.trim();if(v&&!(/^\d+([.,]\d+)?$/.test(v)))throw new Error(l+' : mets un nombre.');return v.replace(',','.')};
+  try{const old=OP.find(x=>x.id===opEdit),o={...(old||{id:uid(),k:opKind,cree:new Date().toISOString()})},nb=pos('nb','Nombre de camions');
+    if(nb&&(!/^\d+$/.test(nb)||+nb>200))throw new Error('Nombre de camions : mets un nombre entier, 200 au maximum.');
+    if(d){o.p=await where(fm.dep,"l'adresse du lieu de départ");o.nb=nb}
+    else{if(nb==='0')throw new Error('Nombre de camions : au moins 1.');o.type=fm.type.value;o.dep=fm.mode.value==='fixe'?await where(fm.dep,"l'adresse de départ"):null;o.arr=await where(fm.arr,"l'adresse d'arrivée");
+      o.nb=nb||'1';o.t=pos('t','Tonnes');o.prix=pos('prix','Prix');o.date=fm.date.value;o.note=fm.note.value.trim()}
+    if(await opPut(o)){$('#dOP').close();toast(d?'Lieu de départ enregistré · '+opS(o.p):'Transport enregistré · '+opS(o.arr))}}
+  catch(x){er.textContent=/fetch|network/i.test(x.message)?'Recherche d\'adresse impossible : vérifie ta connexion.':x.message;er.hidden=false}finally{b.disabled=false}};
+$('#opP').addEventListener('change',()=>{const fm=$('#opP'),o={id:'params',k:'p'};for(const k in OPDEF){const v=fm[k].value.trim().replace(',','.');o[k]=v!==''&&isFinite(v)&&+v>=0?+v:OPDEF[k]}opPut(o)});
 /* ---------- TRANSPORT : livraisons des chauffeurs ---------- */
 let tBase=[],TR=[],TLIEUX=[],TCH=[],tEdit=null,tSt='todo',tFiles=[],tCmr=[],tChSel=null,tSai=null;
 const catOf=t=>t.cat==='tiers'?'tiers':'perso';
@@ -2251,7 +2423,7 @@ async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);
   const first=!location.hash||location.hash==='#accueil';
   await loadMe();
   if(ME.tmp)askPw();
-  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}if(can('saison')||can('transport')||ME.admin)want.add('stockages');if(can('saison')||ME.admin)want.add('stock_mvts');if(can('transport')){want.add('transports');tLoadRef();if(ME.admin)want.add('transport_prospects')}
+  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}if(can('saison')||can('transport')||ME.admin)want.add('stockages');if(can('saison')||ME.admin)want.add('stock_mvts');if(can('transport')){want.add('transports');tLoadRef();if(ME.admin){want.add('transport_prospects');want.add('transport_optim')}}
   const got=new Set();const done=t=>{got.add(t);if(got.size>=want.size)setSync('Enregistré en ligne')};if(!want.size)setSync('');
   if(want.has('fournisseurs'))db.collection('fournisseurs').onSnapshot(s=>{const fst=!F.length;F=s.docs.map(x=>({...x.data(),id:x.id}));render();done('fournisseurs');if(fst)syncAll()},e=>setSync('Erreur de connexion : '+(e.message||e)));
   if(want.has('achats'))db.collection('achats').onSnapshot(s=>{A=s.docs.map(x=>({...x.data(),id:x.id}));render();done('achats')},e=>{});
@@ -2261,9 +2433,10 @@ async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);
   if(want.has('stockages'))db.collection('stockages').onSnapshot(s=>{STK=s.docs.map(x=>({...x.data(),id:x.id}));drawS();done('stockages')},e=>{done('stockages');setSync('Stockage : lance stockage.sql dans Supabase (SQL Editor)')});
   if(want.has('stock_mvts'))db.collection('stock_mvts').onSnapshot(s=>{SM=s.docs.map(x=>({...x.data(),id:x.id}));drawS();done('stock_mvts')},e=>{done('stock_mvts')});
   if(want.has('transport_prospects'))db.collection('transport_prospects').onSnapshot(s=>{TP=s.docs.map(x=>({...x.data(),id:x.id}));drawTP();done('transport_prospects')},e=>{done('transport_prospects');setSync('Prospection : lance transport-prospection.sql dans Supabase (SQL Editor)')});
+  if(want.has('transport_optim'))db.collection('transport_optim').onSnapshot(s=>{OP=s.docs.map(x=>({...x.data(),id:x.id}));drawOP();done('transport_optim')},e=>{done('transport_optim');setSync('Optimisation : lance transport-optimisation.sql dans Supabase (SQL Editor)')});
   if(want.has('compost_mvts'))db.collection('compost_mvts').onSnapshot(s=>{CM=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_mvts')},e=>{});
   const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=L[0]==='transport'?'t-perso':RUB[L[0]].v[0];else route()}
-if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();tLoadLocal();tpLoadLocal();sLoadLocal();drawS();render();cRender();drawT();drawTP();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
+if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();tLoadLocal();tpLoadLocal();opLoadLocal();sLoadLocal();drawS();render();cRender();drawT();drawTP();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}
 else{
   /* on reste connecté tant qu'on utilise l'appli ; après 7 jours sans l'ouvrir, il faut se reconnecter */
   const IDLE=7*864e5,LA='bp-derniere-activite';

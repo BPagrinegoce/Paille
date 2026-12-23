@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-23d">
+<meta name="app-version" content="2026-12-23e">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1939,7 +1939,7 @@ function drawCMap(){
     if(t&&isFinite(t.lat)&&t.lat!==null&&clayer){cmap.setView([t.lat,t.lon],12);const m=clayer.getLayers().find(l=>l._cid===t.id);m&&m.openPopup()}else openCT(b.dataset.id)})}
 
 /* ---------- vente : clients, ventes, achat-revente (paille achetée déjà faite) ---------- */
-let VCL=[],VVE=[],VAC=[],vcE=null,vvE=null,vaE=null,vY=null,vvY=null,vaY=null,vStF=new Set(),vPlace=null,vmap=null,vlayer=null,vFit=false,vMiss=false;
+let VCL=[],VCD=[],VVE=[],VAC=[],vcE=null,vvE=null,vaE=null,vY=null,vvY=null,vaY=null,vStF=new Set(),vPlace=null,vmap=null,vlayer=null,vFit=false,vMiss=false;
 const VST={client:{l:'Client',c:'#5a8f29'},prospect:{l:'Prospect',c:'#B1B1B1'}},VSV={prevu:'Prévu',livre:'Livré',facture:'Facturé',paye:'Payé'},VSA={commande:'Réservé',enleve:'Enlevé',paye:'Payé'};
 const vNom=id=>(VCL.find(c=>c.id===id)||{}).nom||'(supprimé)';
 const vSt=c=>VVE.some(v=>v.cid===c.id)?'client':VST[c.statut]?c.statut:'client'; /* un prospect qui a une vente devient client tout seul */
@@ -1951,10 +1951,10 @@ const vaLbl=a=>[a.four,a.type,fmtD(a.date)].filter(Boolean).join(' · ');
 function vMar(v){const a=VAC.find(x=>x.id===v.lot);if(!a||!num(v.prix)||!num(a.prix))return null;return vTot(v)-num(v.transport)-num(v.t)*vaCpt(a)}
 const vMarS=L=>L.reduce((x,v)=>x+(vMar(v)||0),0);
 const LKV='paille-vente-v1';
-function vLoadLocal(){try{const o=JSON.parse(localStorage.getItem(LKV)||'{}');VCL=o.C||[];VVE=o.V||[];VAC=o.A||[]}catch(e){}vRender()}
-const vArr=c=>c==='vente_clients'?VCL:c==='vente_ventes'?VVE:VAC;
-const vSave=()=>{try{localStorage.setItem(LKV,JSON.stringify({C:VCL,V:VVE,A:VAC}))}catch(e){}vRender()};
-async function vput(c,o){if(db){try{await db.doc(c+'/'+o.id).set(o);return true}catch(e){toast("Erreur d'enregistrement : "+(e.message||e));return false}}
+function vLoadLocal(){try{const o=JSON.parse(localStorage.getItem(LKV)||'{}');VCD=o.C||[];VVE=o.V||[];VAC=o.A||[]}catch(e){}vRender()}
+const vArr=c=>c==='vente_clients'?VCD:c==='vente_ventes'?VVE:VAC;
+const vSave=()=>{try{localStorage.setItem(LKV,JSON.stringify({C:VCD,V:VVE,A:VAC}))}catch(e){}vRender()};
+async function vput(c,o){if(o._v){o={...o};delete o._v}if(db){try{await db.doc(c+'/'+o.id).set(o);return true}catch(e){toast("Erreur d'enregistrement : "+(e.message||e));return false}}
   const L=vArr(c),i=L.findIndex(x=>x.id===o.id);i<0?L.push(o):L[i]=o;vSave();return true}
 async function vdel(c,id){if(db){try{await db.doc(c+'/'+id).delete();return true}catch(e){toast('Erreur : '+(e.message||e));return false}}
   const L=vArr(c),i=L.findIndex(x=>x.id===id);if(i>=0)L.splice(i,1);vSave();return true}
@@ -1964,7 +1964,32 @@ const vOk=()=>{if(vMiss)toast('Lance d\'abord vente.sql dans Supabase (SQL Edito
 const vYears=L=>[...new Set([camp(today()),...L.filter(x=>x.date).map(x=>camp(x.date))])].sort().reverse();
 const vYSel=(el,L,cur,all)=>{el.innerHTML=(all?'<option value="tout">Toutes les saisons</option>':'')+vYears(L).map(y=>`<option value="${y}">Saison ${y}</option>`).join('');el.value=cur;if(el.value!==cur)el.value=camp(today());return el.value};
 const vSum=(L,f)=>L.reduce((x,o)=>x+f(o),0),vCls=n=>n<0?' class="neg"':'';
-function vRender(){const y=camp(today());vY=vYSel($('#vYear'),[...VVE,...VAC],vY||y);vvY=vYSel($('#vvYear'),VVE,vvY||y,true);vaY=vYSel($('#vaYear'),VAC,vaY||y,true);
+/* arrivées des transports de paille = clients. Deux sources : « Livré à » (livraisons de paille) et « Arrivée » (Optimisation).
+   Elles sont calculées à la volée (_v) ; la fiche n'est écrite dans la base que si on la modifie, la place ou lui vend de la paille.
+   Un client supprimé qui vient d'une arrivée est gardé avec « masque », sinon il reviendrait tout seul. */
+const vSlug=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const vPres=(a,b)=>itOk(a.lat)&&itOk(a.lon)&&itOk(b.lat)&&itOk(b.lon)&&Math.abs(a.lat-b.lat)<.002&&Math.abs(a.lon-b.lon)<.003;
+const vParts=x=>{const m=String(x||'').trim().match(/^(.*?)\s*\(([^()]+)\)\s*$/);return m&&m[1]?[m[1],m[2].trim()]:[String(x||'').trim(),'']};
+const vTP=()=>TR.filter(t=>catOf(t)==='perso'&&(t.produit||'paille')==='paille'&&String(t.client||'').trim());
+const vMeme=(c,x)=>c.id===x.id||(x.arr?vPres(c,x):vSlug(c.nom)===vSlug(x.nom)&&(!c.commune||!x.commune||vSlug(c.commune)===vSlug(x.commune)));
+let vGeoM={},vGeoB=false;try{vGeoM=JSON.parse(localStorage.getItem('vente-geo')||'{}')}catch(e){}
+function vSrc(){const M=new Map(),nous=[...STK,...OP.filter(o=>o.k==='dep'&&o.p).map(o=>o.p)],noms=new Set(STK.map(x=>vSlug(x.nom)));
+  for(const t of vTP()){const[nom,com]=vParts(t.client),k='tr-'+vSlug(t.client);if(k==='tr-'||noms.has(vSlug(nom))||noms.has(vSlug(t.client)))continue;
+    const o=M.get(k)||{id:k,nom,commune:com,adresse:'',cp:'',tel:'',statut:'client',lat:null,lon:null,_v:1};
+    if(!o.adresse&&t.cliAdr)o.adresse=t.cliAdr;if(!itOk(o.lat)&&itOk(t.cliLat)&&itOk(t.cliLon)){o.lat=+t.cliLat;o.lon=+t.cliLon}M.set(k,o)}
+  for(const o of M.values())if(!itOk(o.lat)){const g=vGeoM[vGeoQ(o)];if(g&&g.length){o.lat=g[0];o.lon=g[1]}}
+  for(const x of OP){const a=x.arr;if(x.k!=='tr'||x.type==='autre'||!a||!itOk(a.lat)||!itOk(a.lon)||nous.some(n=>vPres(n,a)))continue;
+    const k='ar-'+vSlug((+a.lat).toFixed(4)+'_'+(+a.lon).toFixed(4));if(!M.has(k)&&![...M.values()].some(m=>vPres(m,a)))M.set(k,{id:k,nom:a.label||'Arrivée',commune:'',adresse:a.label||'',cp:'',tel:'',statut:'client',lat:+a.lat,lon:+a.lon,arr:1,_v:1})}
+  return[...M.values()]}
+const vGeoQ=o=>o.adresse||o.commune||'';
+/* place sur la carte les arrivées sans position dont on connaît la commune ou l'adresse (résultat gardé sur l'appareil) */
+async function vGeoAuto(){if(vGeoB)return;vGeoB=true;try{for(let n=0;n<40;n++){const o=VCL.find(c=>c._v&&!itOk(c.lat)&&vGeoQ(c)&&!vGeoM[vGeoQ(c)]);if(!o)break;const q=vGeoQ(o);
+    const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent(q)+(o.adresse?'':'&type=municipality')).then(r=>r.json()),g=j.features&&j.features[0]&&j.features[0].geometry.coordinates;
+    vGeoM[q]=g?[+g[1].toFixed(5),+g[0].toFixed(5)]:[];try{localStorage.setItem('vente-geo',JSON.stringify(vGeoM))}catch(e){}VCL=vAll()}drawVC();if(vmap)drawVMap()}catch(e){}finally{vGeoB=false}}
+const vAll=()=>[...VCD.filter(c=>!c.masque),...vSrc().filter(x=>!VCD.some(c=>c.masque?c.id===x.id:vMeme(c,x)))];
+/* tonnes livrées par nos camions sur la saison */
+const vLiv=(c,y)=>vTP().filter(t=>{const[nom,commune]=vParts(t.client);return t.statut==='livre'&&camp(t.date)===y&&vMeme(c,{id:'tr-'+vSlug(t.client),nom,commune})}).reduce((x,t)=>x+num(t.poids),0);
+function vRender(){VCL=vAll();if(can('vente')&&rubOf(location.hash.slice(1))==='vente')vGeoAuto();const y=camp(today());vY=vYSel($('#vYear'),[...VVE,...VAC],vY||y);vvY=vYSel($('#vvYear'),VVE,vvY||y,true);vaY=vYSel($('#vaYear'),VAC,vaY||y,true);
   drawVD();drawVC();drawVV();drawVA();if(vmap)drawVMap()}
 
 function drawVD(){const L=VVE.filter(v=>camp(v.date)===vY),R=L.filter(v=>VAC.some(a=>a.id===v.lot)),m=vMarS(R),inc=R.filter(v=>vMar(v)===null).length;
@@ -1979,7 +2004,7 @@ function drawVD(){const L=VVE.filter(v=>camp(v.date)===vY),R=L.filter(v=>VAC.som
 function drawVC(){const q=$('#vq').value.trim().toLowerCase(),y=camp(today());
   const L=VCL.filter(c=>!q||[c.nom,c.commune,c.cp,c.paille,c.notes,c.tel].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
   $('#tVC').innerHTML=`<thead><tr><th>Nom</th><th>Statut</th><th>Commune</th><th>Téléphone</th><th>Paille recherchée</th><th class="n">Vendu ${y}</th><th class="ed"><span class="sr">Actions</span></th></tr></thead><tbody>`+
-   (L.length?L.map(c=>{const V=VVE.filter(v=>v.cid===c.id&&camp(v.date)===y),go=routeOf(c);return `<tr data-id="${esc(c.id)}" style="cursor:pointer"><td><strong>${esc(c.nom)}</strong></td><td><span class="dot" style="background:${VST[vSt(c)].c}"></span>${esc(VST[vSt(c)].l)}</td><td>${esc([c.commune,c.cp].filter(Boolean).join(' '))}</td><td>${telLinks(c.tel)}</td><td>${esc(c.paille||'')}${c.besoin?'<br><small class="note">'+fr(num(c.besoin))+' t par an</small>':''}</td><td class="n">${V.length?fr(vSum(V,v=>num(v.t)),1)+' t<br><small class="note">'+eur(vSum(V,vTot))+'</small>':''}</td><td class="ed">${go?`<a class="edb" href="${esc(go)}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(c.nom)}">${icoGo}</a>`:''}</td></tr>`}).join('')
+   (L.length?L.map(c=>{const V=VVE.filter(v=>v.cid===c.id&&camp(v.date)===y),go=routeOf(c),lv=vLiv(c,y);return `<tr data-id="${esc(c.id)}" style="cursor:pointer"><td><strong>${esc(c.nom)}</strong>${c._v?'<br><small class="note">Arrivée d\'un transport</small>':''}</td><td><span class="dot" style="background:${VST[vSt(c)].c}"></span>${esc(VST[vSt(c)].l)}</td><td>${esc([c.commune,c.cp].filter(Boolean).join(' '))}</td><td>${telLinks(c.tel)}</td><td>${esc(c.paille||'')}${c.besoin?'<br><small class="note">'+fr(num(c.besoin))+' t par an</small>':''}</td><td class="n">${V.length?fr(vSum(V,v=>num(v.t)),1)+' t<br><small class="note">'+eur(vSum(V,vTot))+'</small>':''}${lv?(V.length?'<br>':'')+'<small class="note">'+fr(lv,1)+' t livrées</small>':''}</td><td class="ed">${go?`<a class="edb" href="${esc(go)}" target="_blank" rel="noopener" title="Itinéraire" aria-label="Itinéraire vers ${esc(c.nom)}">${icoGo}</a>`:''}</td></tr>`}).join('')
    :`<tr><td colspan="7"><div class="empty">${VCL.length?'Aucun résultat.':'Aucun client pour l\'instant. Clique sur « + Client ».'}</div></td></tr>`)+'</tbody>';
   $('#tVC').querySelectorAll('tr[data-id]').forEach(r=>r.onclick=e=>{if(!e.target.closest('a,button'))openVC(r.dataset.id)})}
 
@@ -2014,7 +2039,10 @@ $('#fVC').onsubmit=async e=>{e.preventDefault();const fm=e.target,old=VCL.find(x
   const mv=!old||['commune','cp','adresse'].some(k=>(old[k]||'')!==o[k]),ll=llPick(fm,o);if(ll){o.lat=ll.lat;o.lon=ll.lon}else if(mv){o.lat=null;o.lon=null}
   if(!await vput('vente_clients',o))return;$('#dVC').close();toast(old?'Client enregistré':'Client ajouté');if(mv&&o.commune&&!ll)vGeocode(o)};
 $('#delVC').onclick=async()=>{const c=VCL.find(x=>x.id===vcE);if(!c)return;const n=VVE.filter(v=>v.cid===c.id).length;if(n&&!confirm(c.nom+' a '+n+' vente(s). Supprimer quand même le client ?'))return;
-  $('#dVC').close();if(await vdel('vente_clients',c.id))toast(c.nom+' supprimé',()=>vput('vente_clients',c))};
+  const X=vSrc().filter(x=>vMeme(c,x)),had=VCD.some(x=>x.id===c.id);$('#dVC').close();
+  for(const x of X)if(!await vput('vente_clients',{id:x.id,nom:x.nom,masque:true}))return;
+  if(had&&!X.some(x=>x.id===c.id)&&!await vdel('vente_clients',c.id))return;
+  toast(c.nom+' supprimé',async()=>{for(const x of X)if(x.id!==c.id||!had)await vdel('vente_clients',x.id);if(had)await vput('vente_clients',c)})};
 $('#histVC').onclick=()=>{const c=VCL.find(x=>x.id===vcE);if(c)openH('vente_clients',c.id,c.nom)};
 $('#placeVC').onclick=()=>{const c=VCL.find(x=>x.id===vcE);if(!c)return;$('#dVC').close();vPlace=c.id;document.body.classList.add('placingV');location.hash='v-carte';const n=$('#vNote');n.hidden=false;n.textContent='Clique sur la carte à l\'emplacement de '+c.nom+'.'};
 async function vGeocode(c){try{const g=async(q,t)=>{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent(q)+(t||'')).then(r=>r.json());return j.features&&j.features[0]&&j.features[0].geometry.coordinates};
@@ -2040,6 +2068,7 @@ $('#addVV').onclick=()=>openVV(null);$('#cancelVV').onclick=()=>$('#dVV').close(
 $('#fVV').onsubmit=async e=>{e.preventDefault();const fm=e.target,old=VVE.find(x=>x.id===vvE),o={...(old||{}),id:vvE||uid()};for(const k of VVK)o[k]=String(fm[k].value).trim();
   const a=VAC.find(x=>x.id===o.lot);if(a){const r=vaR(a)+(old&&old.lot===a.id?num(old.t):0);if(num(o.t)>r+1e-9&&!confirm('Il ne reste que '+fr(r,1)+' t dans ce lot. Enregistrer quand même ?'))return}
   let nc=null;if(o.cid==='_new'){const nom=fm.nvNom.value.trim();if(!nom)return;const com=fm.nvCom.value.trim(),g=fm._nv&&fm._nv.commune===com?fm._nv:{};nc={id:uid(),nom,statut:'client',commune:com,cp:g.cp||'',lat:g.lat??null,lon:g.lon??null};if(!await vput('vente_clients',nc))return;o.cid=nc.id}
+  else{const c=VCL.find(x=>x.id===o.cid);if(c&&c._v&&!await vput('vente_clients',c))return}
   if(!await vput('vente_ventes',o)){if(nc)vdel('vente_clients',nc.id);return}
   if(vvY!=='tout')vvY=camp(o.date);$('#dVV').close();vRender();toast(old?'Vente enregistrée':'Vente ajoutée');if(nc&&nc.commune&&nc.lat===null)vGeocode(nc)};
 $('#delVV').onclick=async()=>{const v=VVE.find(x=>x.id===vvE);if(!v)return;$('#dVV').close();if(await vdel('vente_ventes',v.id))toast('Vente supprimée',()=>vput('vente_ventes',v))};
@@ -2074,7 +2103,7 @@ function drawVMap(){const n={};VCL.forEach(c=>{const s=vSt(c);n[s]=(n[s]||0)+1})
   $('#vSt').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const k=b.dataset.k;vStF.has(k)?vStF.delete(k):vStF.add(k);drawVMap()});
   const L2=VCL.filter(c=>!vStF.size||vStF.has(vSt(c))).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
   if(vlayer){vlayer.clearLayers();L2.filter(c=>itOk(c.lat)&&itOk(c.lon)).forEach(c=>{const m=L.marker([+c.lat,+c.lon],{icon:pinIcon(VST[vSt(c)].c),title:c.nom,riseOnHover:true}),p=document.createElement('div'),V=VVE.filter(v=>v.cid===c.id),tel=telFmt(String(c.tel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0]);
-      p.innerHTML=`<strong>${esc(c.nom)}</strong><br>${esc([VST[vSt(c)].l,c.paille,V.length?fr(vSum(V,v=>num(v.t)),1)+' t vendues':''].filter(Boolean).join(' · '))}<br>${esc([[c.commune,c.cp].filter(Boolean).join(' '),c.tel].filter(Boolean).join(' · '))}<div class="pact">${tel.replace(/\D/g,'').length>=9?`<a class="pb" href="tel:${esc(tel)}">Appeler</a>`:''}<a class="pb go" href="${esc(routeOf(c))}" target="_blank" rel="noopener">Itinéraire</a><a class="pb ed" href="#v-carte" role="button">Fiche</a></div>`;
+      p.innerHTML=`<strong>${esc(c.nom)}</strong><br>${esc([VST[vSt(c)].l,c.paille,V.length?fr(vSum(V,v=>num(v.t)),1)+' t vendues':'',vLiv(c,camp(today()))?fr(vLiv(c,camp(today())),1)+' t livrées cette saison':''].filter(Boolean).join(' · '))}<br>${esc([[c.commune,c.cp].filter(Boolean).join(' '),c.tel].filter(Boolean).join(' · '))}<div class="pact">${tel.replace(/\D/g,'').length>=9?`<a class="pb" href="tel:${esc(tel)}">Appeler</a>`:''}<a class="pb go" href="${esc(routeOf(c))}" target="_blank" rel="noopener">Itinéraire</a><a class="pb ed" href="#v-carte" role="button">Fiche</a></div>`;
       p.querySelector('.ed').onclick=e=>{e.preventDefault();openVC(c.id)};m.bindPopup(p);m.bindTooltip(esc(c.nom));m._cid=c.id;m.addTo(vlayer)});
     if(!vFit&&vlayer.getLayers().length&&vmap.getSize().x){vmap.fitBounds(vlayer.getBounds().pad(.3),{maxZoom:11});vFit=true}}
   const el=$('#vList');el.innerHTML=L2.length?L2.map(c=>`<button class="pin" data-id="${esc(c.id)}"><strong><span class="dot" style="background:${VST[vSt(c)].c}"></span>${esc(c.nom)}</strong><small>${esc([c.commune,c.paille].filter(Boolean).join(' · '))}${itOk(c.lat)?'':' · pas encore placé'}</small></button>`).join(''):'<div class="empty">Aucun client.<br>Ajoute-les dans « Clients ».</div>';
@@ -2756,12 +2785,12 @@ async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);
   if(want.has('achats'))db.collection('achats').onSnapshot(s=>{A=s.docs.map(x=>({...x.data(),id:x.id}));render();done('achats')},e=>{});
   if(want.has('parcelles'))db.collection('parcelles').onSnapshot(s=>{P=s.docs.map(x=>({...x.data(),id:x.id}));if(!pLoaded){pLoaded=true;pY=null;pFit=false}drawP();drawD();syncAll();done('parcelles');if(!pFit&&!pSaved&&location.hash==='#parcelles')fitP()},e=>{});
   if(want.has('compost_tiers'))db.collection('compost_tiers').onSnapshot(s=>{CT=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_tiers')},e=>setSync('Compost : lance rubriques.sql dans Supabase'));
-  if(want.has('transports'))db.collection('transports').onSnapshot(s=>{TR=s.docs.map(x=>({...x.data(),id:x.id}));drawT();done('transports')},e=>setSync('Transport : lance transport.sql dans Supabase'));
-  if(want.has('stockages'))db.collection('stockages').onSnapshot(s=>{STK=s.docs.map(x=>({...x.data(),id:x.id}));drawS();done('stockages')},e=>{done('stockages');setSync('Stockage : lance stockage.sql dans Supabase (SQL Editor)')});
+  if(want.has('transports'))db.collection('transports').onSnapshot(s=>{TR=s.docs.map(x=>({...x.data(),id:x.id}));drawT();vRender();done('transports')},e=>setSync('Transport : lance transport.sql dans Supabase'));
+  if(want.has('stockages'))db.collection('stockages').onSnapshot(s=>{STK=s.docs.map(x=>({...x.data(),id:x.id}));drawS();vRender();done('stockages')},e=>{done('stockages');setSync('Stockage : lance stockage.sql dans Supabase (SQL Editor)')});
   if(want.has('stock_mvts'))db.collection('stock_mvts').onSnapshot(s=>{SM=s.docs.map(x=>({...x.data(),id:x.id}));drawS();done('stock_mvts')},e=>{done('stock_mvts')});
   if(want.has('transport_prospects'))db.collection('transport_prospects').onSnapshot(s=>{TP=s.docs.map(x=>({...x.data(),id:x.id}));drawTP();done('transport_prospects')},e=>{done('transport_prospects');setSync('Prospection : lance transport-prospection.sql dans Supabase (SQL Editor)')});
-  if(want.has('transport_optim'))db.collection('transport_optim').onSnapshot(s=>{OP=s.docs.map(x=>({...x.data(),id:x.id}));drawOP();done('transport_optim')},e=>{done('transport_optim');setSync('Optimisation : lance transport-optimisation.sql dans Supabase (SQL Editor)')});
-  for(const[t,f]of[['vente_clients',L=>VCL=L],['vente_ventes',L=>VVE=L],['vente_achats',L=>VAC=L]])if(want.has(t))db.collection(t).onSnapshot(s=>{f(s.docs.map(x=>({...x.data(),id:x.id})));vRender();done(t)},e=>{done(t);vNoSql()});
+  if(want.has('transport_optim'))db.collection('transport_optim').onSnapshot(s=>{OP=s.docs.map(x=>({...x.data(),id:x.id}));drawOP();vRender();done('transport_optim')},e=>{done('transport_optim');setSync('Optimisation : lance transport-optimisation.sql dans Supabase (SQL Editor)')});
+  for(const[t,f]of[['vente_clients',L=>VCD=L],['vente_ventes',L=>VVE=L],['vente_achats',L=>VAC=L]])if(want.has(t))db.collection(t).onSnapshot(s=>{f(s.docs.map(x=>({...x.data(),id:x.id})));vRender();done(t)},e=>{done(t);vNoSql()});
   if(want.has('compost_mvts'))db.collection('compost_mvts').onSnapshot(s=>{CM=s.docs.map(x=>({...x.data(),id:x.id}));cRender();done('compost_mvts')},e=>{});
   const L=myRub();if(first&&!ME.admin&&L.length===1)location.hash=L[0]==='transport'?'t-perso':RUB[L[0]].v[0];else route()}
 if(!sb){local=true;document.body.classList.add('isadm');loadLocal();cLoadLocal();vLoadLocal();tLoadLocal();tpLoadLocal();opLoadLocal();sLoadLocal();drawS();render();cRender();drawT();drawTP();route();setSync('Base non configurée : enregistré sur cet appareil uniquement')}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-23b">
+<meta name="app-version" content="2026-12-23c">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -286,12 +286,12 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
 </section>
 
 <section class="view" id="v-t-optim">
-  <div class="bar"><h2>Optimisation</h2><button class="btn" type="button" id="opNewD">+ Lieu de départ</button></div>
+  <div class="bar"><h2>Optimisation</h2></div>
   <form class="pn opAdd" id="opAdd" autocomplete="off" novalidate>
-    <label class="opBox"><span>Départ</span><span class="mpw"><input name="dep" placeholder="Adresse ou commune"><button type="button" class="mpb" data-f="dep" aria-label="Choisir le départ sur la carte">🗺️</button></span><small class="note">Laisse vide : l'appli choisit parmi tes lieux de départ.</small></label>
-    <label class="opBox"><span>Arrivée</span><span class="mpw"><input name="arr" placeholder="Adresse ou commune"><button type="button" class="mpb" data-f="arr" aria-label="Choisir l'arrivée sur la carte">🗺️</button></span><small class="note">Client, stockage, adresse ou commune.</small></label>
+    <label class="opBox"><span>Départ</span><span class="mpw"><input name="dep" placeholder="Adresse ou commune"><button type="button" class="mpb" data-f="dep" aria-label="Choisir le départ sur la carte">🗺️</button></span><small class="note">Seul : ajouté à tes lieux de départ.</small></label>
+    <label class="opBox"><span>Arrivée</span><span class="mpw"><input name="arr" placeholder="Adresse ou commune"><button type="button" class="mpb" data-f="arr" aria-label="Choisir l'arrivée sur la carte">🗺️</button></span><small class="note">Seule : l'appli choisit le meilleur départ.</small></label>
     <div class="opRow"><label>Type<select name="type"><option value="paille">Achat de paille</option><option value="autre">Autre transport</option></select></label>
-      <label>Camions<input name="nb" inputmode="numeric" value="1"></label>
+      <label>Camions<input name="nb" inputmode="numeric" placeholder="1"></label>
       <button class="btn p" id="opAddB">Ajouter</button><button type="button" class="btn" id="opNew">Prix, tonnes, date…</button></div>
     <p class="note" id="opAddE" role="alert" style="color:light-dark(#b23a1e,#ff9b80);font-weight:600;margin:0;grid-column:1/-1" hidden></p>
   </form>
@@ -2126,7 +2126,7 @@ function drawOP(){if(!$('#opT')||location.hash!=='#t-optim')return;const R=opCal
   $('#opT').innerHTML='<thead><tr><th>Départ</th><th>Arrivée</th><th class="n">Camions</th><th class="n">Km aller</th><th class="n">Prix / camion</th><th class="n">€/t</th><th class="ed"><span class="sr">Fait</span></th><th class="ed"><span class="sr">Modifier</span></th></tr></thead><tbody>'+
     (rows.length||seul.length?rows.map(r=>`<tr data-id="${esc(r.t.id)}"><td><strong>${esc(opS(r.d))}</strong>${r.i<0?'<br><small class="note">départ imposé</small>':r.alt.length?`<br><small class="note">sinon ${r.alt.map(a=>esc(a.l)+' '+fr(a.km)+' km').join(', ')}</small>`:''}</td><td><strong>${esc(opS(r.t.arr))}</strong><br><small class="note">${esc(inf(r.t))}</small></td><td class="n">${r.n}</td><td class="n">${r.sure?'':'≈ '}${fr(r.km)}</td><td class="n">${eur(r.prix)}${r.man?'<br><small class="note">prix fixé</small>':''}</td><td class="n"><strong>${(r.prix/r.ton).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} €</strong></td>${act(r.t)}</tr>`).join('')
       +seul.map(x=>`<tr data-id="${esc(x.t.id)}"><td><strong style="color:light-dark(#b23a1e,#ff9b80)">Pas de départ</strong></td><td><strong>${esc(opS(x.t.arr))}</strong><br><small class="note">${esc(inf(x.t))}</small></td><td class="n">${x.n}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td>${act(x.t)}</tr>`).join('')
-    :'<tr><td colspan="8"><div class="empty">Aucun transport à optimiser. Remplis « Départ » et « Arrivée » en haut, puis « Ajouter ».</div></td></tr>')+'</tbody>';
+    :'<tr><td colspan="8"><div class="empty">Aucun transport à optimiser. Ajoute un départ, une arrivée ou les deux en haut.</div></td></tr>')+'</tbody>';
   $('#opT').querySelectorAll('tr[data-id]').forEach(r=>{const t=OP.find(x=>x.id===r.dataset.id);
     r.querySelector('.mo').onclick=()=>openOP('tr',t);
     r.querySelector('.ok').onclick=()=>{opPut({...t,fait:today()});toast('Transport fait · '+opS(t.arr),()=>opPut(t))}});
@@ -2161,10 +2161,10 @@ async function opGeo(q){const j=await fetch('https://api-adresse.data.gouv.fr/se
   const show=L=>{box.hidden=!L.length;box.innerHTML=L.map((x,i)=>`<button type="button" role="option" data-i="${i}"><strong>${esc(x.n)}</strong><small>${esc(x.s)}</small></button>`).join('');
     box.querySelectorAll('button').forEach(b=>b.onpointerdown=e=>{e.preventDefault();seq++;clearTimeout(tm);const x=L[+b.dataset.i];inp.value=x.n;inp._pt={label:x.n,lat:opPt(x)?+x.lat:null,lon:opPt(x)?+x.lon:null,adr:x.adr||''};box.hidden=true})};
   inp.addEventListener('input',()=>{inp._pt=null;clearTimeout(tm);const my=++seq,q=inp.value.trim();if(q.length<2){box.hidden=true;return}const A0=opLieux(q);show(A0);if(q.length<3)return;
-    tm=setTimeout(async()=>{try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=6&autocomplete=1&lat=48.75&lon=-0.57&q='+encodeURIComponent(q)).then(r=>r.json());if(my!==seq||document.activeElement!==inp)return;
+    tm=setTimeout(async()=>{try{const j=await fetch('https://api-adresse.data.gouv.fr/search/?limit=6&autocomplete=1&lat=48.75&lon=-0.57&q='+encodeURIComponent(q)).then(r=>r.json());if(my!==seq||document.activeElement!==inp||inp.value.trim()!==q)return;
       show([...A0,...(j.features||[]).map(f=>({n:f.properties.label,s:f.properties.context||'',lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}))])}catch(e){}},220)});
   inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,200))}));
-document.querySelectorAll('#opAdd .mpb,#fOP .mpb').forEach(b=>b.onclick=()=>{const inp=b.closest('form')[b.dataset.f];mapPick(opPt(inp._pt)?inp._pt:null,r=>{const l=r.label||[r.adresse,r.cp,r.commune].filter(Boolean).join(' ')||'Point sur la carte';inp.value=l;inp._pt={label:l,lat:r.lat,lon:r.lon}})});
+document.querySelectorAll('#opAdd .mpb,#fOP .mpb').forEach(b=>b.onclick=()=>{const inp=b.closest('form')[b.dataset.f];mapPick(opPt(inp._pt)?inp._pt:null,r=>{const l=r.label||[r.adresse,r.cp,r.commune].filter(Boolean).join(' ')||'Point sur la carte';inp.value=l;inp._pt={label:l,lat:r.lat,lon:r.lon};opAddUI()})});
 const opModeUI=()=>{$('#opDepW').hidden=opKind==='tr'&&$('#fOP').mode.value==='auto'};
 $('#fOP').querySelectorAll('[name=mode]').forEach(r=>r.onchange=opModeUI);
 function openOP(k,o){const fm=$('#fOP'),d=k==='dep';fm.reset();opKind=k;opEdit=o?o.id:null;$('#opErr').hidden=true;
@@ -2174,17 +2174,24 @@ function openOP(k,o){const fm=$('#fOP'),d=k==='dep';fm.reset();opKind=k;opEdit=o
   fm.nb.value=o?o.nb??'':d?'':'1';
   if(!d){fm.type.value=o&&o.type||'paille';fm.mode.value=dep?'fixe':'auto';fm.t.value=o&&o.t||'';fm.t.placeholder=String(opPar().t).replace('.',',');fm.prix.value=o?o.prix??'':'';fm.date.value=o&&o.date||'';fm.note.value=o&&o.note||''}
   opModeUI();$('#dOP').showModal();if(!o)(d?fm.dep:fm.arr).focus()}
-let opFromAdd=false;const opAddClear=()=>{const a=$('#opAdd');a.dep.value=a.arr.value='';a.dep._pt=a.arr._pt=null;a.nb.value='1';opFromAdd=false};
+let opFromAdd=false;const opAddClear=()=>{const a=$('#opAdd');a.dep.value=a.arr.value='';a.dep._pt=a.arr._pt=null;a.nb.value='';opFromAdd=false;opAddUI()};
+/* départ seul = lieu de départ ; arrivée seule = l'appli choisit le départ ; les deux = trajet imposé */
+const opAddUI=()=>{const a=$('#opAdd'),d=!!a.dep.value.trim(),r=!!a.arr.value.trim();$('#opAddB').textContent=d&&r?'Ajouter le trajet':d?'Ajouter le départ':r?"Ajouter l'arrivée":'Ajouter';a.nb.placeholder=d&&!r?'auto':'1'};
 $('#dOP').addEventListener('close',()=>{opFromAdd=false});
 /* fiche complète, avec ce qui est déjà tapé dans les deux cases */
-$('#opNew').onclick=()=>{const a=$('#opAdd'),fm=$('#fOP');openOP('tr',null);opFromAdd=true;$('#opAddE').hidden=true;['dep','arr'].forEach(k=>{fm[k].value=a[k].value;fm[k]._pt=a[k]._pt});fm.type.value=a.type.value;fm.nb.value=a.nb.value;fm.mode.value=a.dep.value.trim()?'fixe':'auto';opModeUI()};
-$('#opAdd').addEventListener('input',()=>{$('#opAddE').hidden=true});
+$('#opNew').onclick=()=>{const a=$('#opAdd'),fm=$('#fOP');openOP('tr',null);opFromAdd=true;$('#opAddE').hidden=true;['dep','arr'].forEach(k=>{fm[k].value=a[k].value;fm[k]._pt=a[k]._pt});fm.type.value=a.type.value;fm.nb.value=a.nb.value||'1';fm.mode.value=a.dep.value.trim()?'fixe':'auto';opModeUI()};
+$('#opAdd').addEventListener('input',()=>{$('#opAddE').hidden=true;opAddUI()});$('#opAdd').addEventListener('focusout',()=>setTimeout(opAddUI,0));
 $('#opAdd').onsubmit=async e=>{e.preventDefault();const a=$('#opAdd'),b=$('#opAddB'),er=$('#opAddE');if(b.disabled)return;er.hidden=true;b.disabled=true;
-  try{const nb=a.nb.value.trim()||'1';if(!/^\d+$/.test(nb)||+nb<1||+nb>200)throw new Error('Camions : mets un nombre entre 1 et 200.');
+  try{const n0=a.nb.value.trim(),nb=n0||'1';if(!/^\d+$/.test(nb)||+nb<1||+nb>200)throw new Error('Camions : mets un nombre entre 1 et 200.');
+    const hd=!!a.dep.value.trim(),ha=!!a.arr.value.trim();if(!hd&&!ha)throw new Error('Remplis le départ, l\'arrivée, ou les deux.');
+    if(!ha){const p=await opWhere(a.dep,"l'adresse de départ"),old=OP.find(x=>x.k==='dep'&&opPt(x.p)&&opEst(x.p,p)<.3);
+      if(old&&(!n0||String(old.nb??'')===n0)){opAddClear();toast(opS(old.p)+' est déjà dans tes lieux de départ');return}
+      const o=old?{...old,nb:n0}:{id:uid(),k:'dep',cree:new Date().toISOString(),p,nb:n0};
+      if(await opPut(o)){opAddClear();toast(old?opS(o.p)+' : '+n0+' camion'+(+n0>1?'s':''):'Départ ajouté · '+opS(o.p),()=>old?opPut(old):opDel(o.id));a.dep.focus()}return}
     const o={id:uid(),k:'tr',cree:new Date().toISOString(),type:a.type.value,nb,t:'',prix:'',date:'',note:'',arr:await opWhere(a.arr,"l'adresse d'arrivée"),dep:a.dep.value.trim()?await opWhere(a.dep,"l'adresse de départ"):null};
-    if(await opPut(o)){opAddClear();toast('Transport ajouté · '+opS(o.arr),()=>opDel(o.id));a.dep.focus()}}
+    if(await opPut(o)){opAddClear();toast((o.dep?'Trajet ajouté · ':'Arrivée ajoutée · ')+opS(o.arr),()=>opDel(o.id));a.dep.focus()}}
   catch(x){er.textContent=/fetch|network/i.test(x.message)?"Recherche d'adresse impossible : vérifie ta connexion.":x.message;er.hidden=false}finally{b.disabled=false}};
-$('#opNewD').onclick=()=>openOP('dep',null);$('#cancelOP').onclick=()=>$('#dOP').close();
+$('#cancelOP').onclick=()=>$('#dOP').close();
 $('#delOP').onclick=()=>{const o=OP.find(x=>x.id===opEdit);if(!o||!confirm('Supprimer « '+opS(o.p||o.arr)+' » ?'))return;$('#dOP').close();opDel(o.id);toast('Supprimé',()=>opPut(o))};
 const opWhere=async(inp,l)=>{const v=inp.value.trim();if(!v)throw new Error('Il manque '+l+'.');const p=inp._pt;if(p&&p.label===v){if(opPt(p))return{label:p.label,lat:+p.lat,lon:+p.lon};return{...await opGeo(p.adr||v),label:v}}return opGeo(v)};
 $('#fOP').onsubmit=async e=>{e.preventDefault();const fm=$('#fOP'),d=opKind==='dep',er=$('#opErr'),b=$('#okOP');er.hidden=true;b.disabled=true;

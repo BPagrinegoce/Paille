@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-23g">
+<meta name="app-version" content="2026-12-23h">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -336,6 +336,16 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
   <div class="pn" id="fcVW" style="margin-bottom:16px" hidden><h3>Ventes livrées à facturer</h3><div id="fcV"></div></div>
   <div class="chips" id="fcS" style="margin-bottom:12px" aria-label="Filtrer les factures"></div>
   <div class="scroll"><table class="stack tbl" id="tFC"></table></div>
+</section>
+
+<section class="view" id="v-f-achats">
+  <p class="vsql fsql" hidden></p>
+  <div class="bar"><h2>Factures d'achat</h2><button class="btn p" id="addFA">+ Facture d'achat</button></div>
+  <p class="note" style="margin:-6px 0 12px">Les factures que tu fais à la place de ton fournisseur, pour ce que tu lui dois. Il doit avoir signé le mandat une fois, et accepter chaque facture.</p>
+  <div class="dk" id="faK"></div>
+  <details class="stats" id="faVW" hidden><summary id="faVS">Achats à facturer</summary><div id="faV"></div></details>
+  <div class="chips" id="faS" style="margin-bottom:12px" aria-label="Filtrer les factures d'achat"></div>
+  <div class="scroll"><table class="stack tbl" id="tFA"></table></div>
 </section>
 
 <section class="view" id="v-f-reglages">
@@ -817,16 +827,18 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
 <datalist id="vFourList"></datalist>
 <dialog id="dFC" style="width:min(820px,96vw)"><form method="dialog" id="fFC" autocomplete="off">
   <h3 id="dFCt">Facture</h3>
-  <label class="w">Client<select name="cid"></select></label>
+  <label class="w"><span id="fcWho">Client</span><select name="cid"></select></label>
   <label>Nom / entreprise<input name="nom" required></label>
-  <label>Type de client<select name="pro"><option value="oui">Entreprise, exploitation</option><option value="">Particulier</option></select></label>
+  <label class="fcVte">Type de client<select name="pro"><option value="oui">Entreprise, exploitation</option><option value="">Particulier</option></select></label>
   <label class="w">Adresse<input name="adresse" required></label>
   <label>Code postal<input name="cp" inputmode="numeric" required></label>
   <label>Ville<input name="ville" required></label>
-  <label class="fcPro">SIRET ou SIREN du client<input name="siren" inputmode="numeric" placeholder="14 ou 9 chiffres"></label>
-  <label class="fcPro">N° de TVA du client<input name="tvaC" placeholder="facultatif"></label>
+  <label class="fcAch">Régime de TVA du fournisseur<select name="regime"><option value="">Choisir…</option><option value="reel">Il facture la TVA (assujetti)</option><option value="rfa">Agriculteur sans TVA (remboursement forfaitaire)</option><option value="franchise">Sans TVA (franchise en base)</option></select></label>
+  <label class="fcPro"><span id="fcSir">SIRET ou SIREN du client</span><input name="siren" inputmode="numeric" placeholder="14 ou 9 chiffres"></label>
+  <label class="fcPro"><span id="fcTvaL">N° de TVA du client</span><input name="tvaC" placeholder="facultatif"></label>
+  <label class="fcAch">Capital et RCS du fournisseur<input name="rcsF" placeholder="si c'est une société"></label>
   <label>E-mail<input name="email" type="email" placeholder="pour l'envoi"></label>
-  <label>Adresse de livraison<input name="livr" placeholder="si elle est différente"></label>
+  <label class="fcVte">Adresse de livraison<input name="livr" placeholder="si elle est différente"></label>
   <div class="w"><div id="fcL"></div><button type="button" class="btn s" id="fcAdd" style="margin-top:8px">+ Ligne</button></div>
   <label>Nature<select name="nature"><option value="biens">Livraison de biens (paille)</option><option value="services">Prestation de services (transport)</option><option value="mixte">Les deux</option></select></label>
   <label>Paiement sous (jours)<input name="delai" type="number" min="0" max="60" step="1" required></label>
@@ -836,6 +848,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <div class="act">
     <button type="button" class="btn del" id="delFC">Supprimer</button>
     <button type="button" class="btn" id="cancelFC">Annuler</button>
+    <button type="button" class="btn fcAch" id="manFC">Mandat à signer</button>
     <button type="button" class="btn" id="prevFC">Aperçu</button>
     <button type="button" class="btn" id="saveFC">Garder en brouillon</button>
     <button class="btn p" id="okFC">Valider la facture</button>
@@ -1772,9 +1785,9 @@ const RUB={
   paille:{t:'Achat de paille',s:'Fournisseurs, achats, carte, messages groupés.',h:'Achats de paille <span>· fournisseurs</span>',v:['tableau','carte','fournisseurs','achats','messages']},
   compost:{t:'Compost',s:'Fournisseurs et clients, achats et ventes, carte.',h:'Compost <span>· achats et ventes</span>',v:['c-tableau','c-carte','c-tiers','c-mvts']},
   vente:{t:'Vente',s:'Clients, ventes de paille, achat-revente et marges.',h:'Vente <span>· paille</span>',v:['v-tableau','v-carte','v-clients','v-ventes','v-revente']},
-  facturation:{t:'Facturation',s:'Faire, envoyer et suivre les factures.',h:'Facturation <span>· factures</span>',v:['f-factures','f-reglages']},
+  facturation:{t:'Facturation',s:'Faire, envoyer et suivre les factures.',h:'Facturation <span>· factures</span>',v:['f-factures','f-achats','f-reglages']},
   transport:{t:'Transport',s:'Livraisons des chauffeurs : paille et compost, autres marchandises, CMR.',h:'Transport <span>· livraisons</span>',v:['t-tableau','t-attrib','t-perso','t-tiers','t-optim','t-prosp']}};
-const VN={stockage:'Stockage',tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','v-tableau':'Tableau de bord','v-carte':'Carte','v-clients':'Clients','v-ventes':'Liste des ventes','v-revente':'Achat-revente','f-factures':'Factures','f-reglages':'Réglages','t-tableau':'Tableau de bord','t-attrib':'Attribution','t-perso':'Paille et compost','t-tiers':'Autres marchandises','t-optim':'Optimisation','t-prosp':'Prospection',admin:'Comptes'};
+const VN={stockage:'Stockage',tableau:'Tableau de bord',carte:'Carte',fournisseurs:'Fournisseurs',achats:'Achats',parcelles:'Parcelles',messages:'Messages','c-tableau':'Tableau de bord','c-carte':'Carte','c-tiers':'Fournisseurs et clients','c-mvts':'Achats et ventes','v-tableau':'Tableau de bord','v-carte':'Carte','v-clients':'Clients','v-ventes':'Liste des ventes','v-revente':'Achat-revente','f-factures':'Factures','f-achats':'Factures d\'achat','f-reglages':'Réglages','t-tableau':'Tableau de bord','t-attrib':'Attribution','t-perso':'Paille et compost','t-tiers':'Autres marchandises','t-optim':'Optimisation','t-prosp':'Prospection',admin:'Comptes'};
 let ME={admin:false,rubriques:Object.keys(RUB),nom:'',email:'',ok:false};
 const can=r=>ME.admin||ME.rubriques.includes(r);
 const myRub=()=>Object.keys(RUB).filter(can);
@@ -2192,11 +2205,11 @@ Object.assign(HD,{
   vente_achats:{q:'l\'achat',L:{four:'Acheté à',commune:'Commune',tel:'Téléphone',date:'Date',type:'Type de paille',t:'Tonnage (t)',bottes:'Bottes',prix:'Prix d\'achat (€/t)',transport:'Transport (€)',statut:'Statut',notes:'Notes'},v:{date:v=>fmtD(v),statut:v=>VSA[v]||v},geo:[]}});
 
 /* ---------- facturation : brouillon -> validée (numéro donné par la base, puis verrouillée) -> envoyée -> payée ---------- */
-let FC=[],FR={},fcE=null,fcSt='',fcMiss=false,fcAv=null;
-const LKF='paille-factures-v1',FCS={brouillon:{l:'Brouillon',k:'a'},envoyer:{l:'À envoyer',k:'e'},envoyee:{l:'Envoyée',k:'e'},retard:{l:'En retard',k:'a'},payee:{l:'Payée',k:'s'},avoir:{l:'Avoir',k:'v'},annulee:{l:'Annulée par avoir',k:'v'}};
+let FC=[],FR={},fcE=null,fcA=false,faSt='',fcSt='',fcMiss=false,fcAv=null;
+const LKF='paille-factures-v1',FCS={brouillon:{l:'Brouillon',k:'a'},envoyer:{l:'À envoyer',k:'e'},envoyee:{l:'Envoyée',k:'e'},acceptee:{l:'Acceptée',k:'e'},retard:{l:'En retard',k:'a'},payee:{l:'Payée',k:'s'},avoir:{l:'Avoir',k:'v'},annulee:{l:'Annulée par avoir',k:'v'}};
 const r2=x=>{const s=x<0?-1:1;return s*Math.round((Math.abs(x)+1e-9)*100)/100};
 const eu2=n=>r2(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
-const fcStat=f=>!f.numero?'brouillon':f.avoirDe?'avoir':f.avoirId?'annulee':f.payeLe?'payee':f.echeance&&f.echeance<today()?'retard':f.envoyeLe?'envoyee':'envoyer';
+const fcStat=f=>!f.numero?'brouillon':f.avoirDe?'avoir':f.avoirId?'annulee':f.payeLe?'payee':f.echeance&&f.echeance<today()?'retard':f.accepteLe?'acceptee':f.envoyeLe?'envoyee':'envoyer';
 function fcTot(f){const B={};let ht=0;for(const l of f.lignes||[]){const x=r2(num(l.q)*num(l.pu)),k=String(num(l.tva));ht=r2(ht+x);B[k]=r2((B[k]||0)+x)}
   const T=Object.entries(B).sort((a,b)=>a[0]-b[0]).map(([k,b])=>({k:+k,b,t:r2(b*k/100)})),tva=r2(T.reduce((x,o)=>x+o.t,0));return{ht,T,tva,ttc:r2(ht+tva)}}
 function fcLoadLocal(){try{const o=JSON.parse(localStorage.getItem(LKF)||'{}');FC=o.F||[];FR=o.R||{}}catch(e){}fcRender()}
@@ -2208,17 +2221,31 @@ const fcOk=()=>{if(fcMiss){toast('Lance d\'abord facturation.sql dans Supabase (
 /* ventes livrées, pas encore sur une facture (brouillon compris) ; une facture annulée par avoir libère ses ventes */
 const fcUsed=()=>new Set(FC.filter(f=>!f.avoirDe&&!f.avoirId).flatMap(f=>(f.lignes||[]).map(l=>l.vid).filter(Boolean)));
 const fcVentes=()=>{const U=fcUsed();return VVE.filter(v=>v.statut==='livre'&&!U.has(v.id))};
-function fcRender(){if(!$('#tFC'))return;const Y=today().slice(0,4),N=FC.filter(f=>f.numero),du=N.filter(f=>['envoyer','envoyee','retard'].includes(fcStat(f))),rt=du.filter(f=>fcStat(f)==='retard'),s=(L,k)=>L.reduce((x,f)=>x+fcTot(f)[k],0);
+/* achats à facturer à la place du fournisseur : achat-revente « Enlevé », et achats de paille signés de la saison avec tonnage et prix */
+const fkNom=n=>(F.find(x=>vSlug(x.nom)===vSlug(n))||{}).id||'n:'+vSlug(n);
+function faAchats(){const U=fcUsed(),y=camp(today());return[...VAC.filter(a=>a.statut==='enleve').map(a=>({...a,vid:'r:'+a.id,fk:fkNom(a.four),nom:a.four})),
+  ...A.filter(a=>(a.statut==='s'||a.statut==='v')&&num(a.t)&&num(a.prix)&&camp(a.date)===y).map(a=>({...a,bottes:'',vid:'p:'+a.id,fk:a.fid,nom:fNom(a.fid)}))].filter(a=>!U.has(a.vid)).sort((a,b)=>(a.date||'').localeCompare(b.date||''))}
+const fcSort=L=>L.sort((a,b)=>(!!a.numero)-(!!b.numero)||(b.date||'').localeCompare(a.date||'')||(b.valideLe||b.cree||'').localeCompare(a.valideLe||a.cree||''));
+function fcListe(tb,L,qui,vide){tb.innerHTML=`<thead><tr><th>Facture</th><th>${qui}</th><th>Date</th><th>Échéance</th><th class="n">Total TTC</th><th>Statut</th></tr></thead><tbody>`+(L.length?L.map(f=>{const k=fcStat(f);return `<tr data-id="${esc(f.id)}" style="cursor:pointer"><td><strong>${esc(f.numero||'Brouillon')}</strong></td><td>${esc((f.cli||{}).nom||'')}</td><td>${esc(fmtD(f.date))}</td><td>${f.avoirDe?'':esc(fmtD(f.echeance))}</td><td class="n">${eu2(fcTot(f).ttc)}</td><td><span class="st ${FCS[k].k}">${esc(FCS[k].l)}</span></td></tr>`}).join(''):`<tr><td colspan="6"><div class="empty">${vide}</div></td></tr>`)+'</tbody>';
+  tb.querySelectorAll('tr[data-id]').forEach(t=>t.onclick=()=>{const f=FC.find(x=>x.id===t.dataset.id);f&&(f.numero?openFV(f.id):openFC(f.id))})}
+function faRender(){const Z=FC.filter(f=>f.achat),du=Z.filter(f=>['envoyer','envoyee','acceptee','retard'].includes(fcStat(f))),s=(L,k)=>L.reduce((x,f)=>x+fcTot(f)[k],0),att=du.filter(f=>!f.accepteLe);
+  $('#faK').innerHTML=`<div><b>${eu2(s(du,'ttc'))}</b><span>à payer aux fournisseurs (TTC)</span></div><div><b>${att.length}</b><span>en attente de l'accord du fournisseur</span></div>`;
+  const G={};faAchats().forEach(a=>(G[a.fk]=G[a.fk]||[]).push(a));const E=Object.entries(G).sort((a,b)=>a[1][0].nom.localeCompare(b[1][0].nom));$('#faVW').hidden=!E.length;$('#faVS').textContent='Achats à facturer · '+E.length+' fournisseur'+(E.length>1?'s':'');
+  $('#faV').innerHTML=E.map(([k,L])=>`<div class="rl" style="align-items:center"><span><strong>${esc(L[0].nom)}</strong><br><small class="note">${L.length} achat${L.length>1?'s':''} · ${fr(vSum(L,a=>num(a.t)),1)} t · ${eu2(vSum(L,a=>num(a.t)*num(a.prix)))} HT</small></span><button type="button" class="btn p" data-c="${esc(k)}">Facturer</button></div>`).join('');
+  $('#faV').querySelectorAll('button').forEach(b=>b.onclick=()=>openFC(null,b.dataset.c,true));
+  const n={};Z.forEach(f=>{const k=fcStat(f);n[k]=(n[k]||0)+1});if(faSt&&!n[faSt])faSt='';
+  $('#faS').innerHTML=Object.entries(FCS).filter(([k])=>n[k]).map(([k,v])=>`<button type="button" class="chip" aria-pressed="${faSt===k}" data-k="${k}">${esc(v.l)} · ${n[k]}</button>`).join('');
+  $('#faS').querySelectorAll('button').forEach(b=>b.onclick=()=>{faSt=faSt===b.dataset.k?'':b.dataset.k;faRender()});
+  fcListe($('#tFA'),fcSort(Z.filter(f=>!faSt||fcStat(f)===faSt)),'Fournisseur','Aucune facture d\'achat. Clique sur « + Facture d\'achat ».')}
+function fcRender(){if(!$('#tFC'))return;try{faRender()}catch(e){console.warn(e)}const FCV=FC.filter(f=>!f.achat),Y=today().slice(0,4),N=FCV.filter(f=>f.numero),du=N.filter(f=>['envoyer','envoyee','retard'].includes(fcStat(f))),rt=du.filter(f=>fcStat(f)==='retard'),s=(L,k)=>L.reduce((x,f)=>x+fcTot(f)[k],0);
   $('#fcK').innerHTML=`<div><b>${eu2(s(du,'ttc'))}</b><span>à encaisser (TTC)</span></div><div><b${rt.length?' class="neg"':''}>${eu2(s(rt,'ttc'))}</b><span>en retard</span></div><div><b>${eu2(s(N.filter(f=>String(f.date).startsWith(Y)),'ht'))}</b><span>facturé en ${Y} (HT, avoirs déduits)</span></div>`;
   const G={};fcVentes().forEach(v=>(G[v.cid]=G[v.cid]||[]).push(v));const E=Object.entries(G);$('#fcVW').hidden=!E.length;
   $('#fcV').innerHTML=E.map(([c,L])=>`<div class="rl" style="align-items:center"><span><strong>${esc(vNom(c))}</strong><br><small class="note">${L.length} vente${L.length>1?'s':''} · ${fr(vSum(L,v=>num(v.t)),1)} t · ${eu2(vSum(L,vTot))} HT${L.some(v=>!num(v.prix))?' · prix à compléter':''}</small></span><button type="button" class="btn p" data-c="${esc(c)}">Facturer</button></div>`).join('');
   $('#fcV').querySelectorAll('button').forEach(b=>b.onclick=()=>openFC(null,b.dataset.c));
-  const n={};FC.forEach(f=>{const k=fcStat(f);n[k]=(n[k]||0)+1});if(fcSt&&!n[fcSt])fcSt='';
+  const n={};FCV.forEach(f=>{const k=fcStat(f);n[k]=(n[k]||0)+1});if(fcSt&&!n[fcSt])fcSt='';
   $('#fcS').innerHTML=Object.entries(FCS).filter(([k])=>n[k]).map(([k,v])=>`<button type="button" class="chip" aria-pressed="${fcSt===k}" data-k="${k}">${esc(v.l)} · ${n[k]}</button>`).join('');
   $('#fcS').querySelectorAll('button').forEach(b=>b.onclick=()=>{fcSt=fcSt===b.dataset.k?'':b.dataset.k;fcRender()});
-  const L=FC.filter(f=>!fcSt||fcStat(f)===fcSt).sort((a,b)=>(!!a.numero)-(!!b.numero)||(b.an||0)-(a.an||0)||(b.n||0)-(a.n||0)||(b.cree||'').localeCompare(a.cree||''));
-  $('#tFC').innerHTML='<thead><tr><th>Facture</th><th>Client</th><th>Date</th><th>Échéance</th><th class="n">Total TTC</th><th>Statut</th></tr></thead><tbody>'+(L.length?L.map(f=>{const k=fcStat(f);return `<tr data-id="${esc(f.id)}" style="cursor:pointer"><td><strong>${esc(f.numero||'Brouillon')}</strong></td><td>${esc((f.cli||{}).nom||'')}</td><td>${esc(fmtD(f.date))}</td><td>${f.avoirDe?'':esc(fmtD(f.echeance))}</td><td class="n">${eu2(fcTot(f).ttc)}</td><td><span class="st ${FCS[k].k}">${esc(FCS[k].l)}</span></td></tr>`}).join(''):'<tr><td colspan="6"><div class="empty">Aucune facture. Clique sur « + Facture ».</div></td></tr>')+'</tbody>';
-  $('#tFC').querySelectorAll('tr[data-id]').forEach(t=>t.onclick=()=>{const f=FC.find(x=>x.id===t.dataset.id);f&&(f.numero?openFV(f.id):openFC(f.id))})}
+  fcListe($('#tFC'),fcSort(FCV.filter(f=>!fcSt||fcStat(f)===fcSt)),'Client','Aucune facture. Clique sur « + Facture ».')}
 
 /* réglages */
 const FRK=['nom','forme','capital','siret','rcs','tva','adresse','cp','ville','tel','email','iban','bic','delai','tvaDef','debits','prefixe','depart'];
@@ -2234,57 +2261,67 @@ $('#fFR').onsubmit=async e=>{e.preventDefault();if(fcMiss){fcOk();return}const f
 const fcLigne=(l={})=>{const d=document.createElement('div');d.className='fl';d._vid=l.vid||'';const T=['0','5.5','10','20'],tv=l.tva!=null?String(num(l.tva)):FR.tvaDef||'20';
   d.innerHTML=`<label>Désignation<input class="d" value="${esc(l.d||'')}"></label><label>Quantité<input class="q" inputmode="decimal" value="${esc(String(l.q??'').replace('.',','))}"></label><label>Unité<input class="u" value="${esc(l.u??'t')}"></label><label>Prix HT (€)<input class="pu" inputmode="decimal" value="${esc(String(l.pu??'').replace('.',','))}"></label><label>TVA<select class="tv">${T.map(t=>`<option value="${t}"${t===tv?' selected':''}>${t.replace('.',',')} %</option>`).join('')}</select></label><button type="button" class="edb" title="Enlever la ligne" aria-label="Enlever la ligne">✕</button>`;
   d.querySelector('.edb').onclick=()=>{d.remove();fcCalc()};$('#fcL').append(d)};
-const fcLire=()=>{const fm=$('#fFC'),v=k=>String(fm[k].value).trim();return{cli:{id:['','_autre'].includes(v('cid'))?'':v('cid'),nom:v('nom'),pro:v('pro'),adresse:v('adresse'),cp:v('cp'),ville:v('ville'),siren:v('pro')?v('siren').replace(/\s/g,''):'',tva:v('pro')?v('tvaC').replace(/\s/g,''):'',email:v('email')},livr:v('livr'),nature:v('nature'),delai:v('delai'),notes:v('notes'),
-  lignes:[...$('#fcL').querySelectorAll('.fl')].map(d=>({d:d.querySelector('.d').value.trim(),q:d.querySelector('.q').value.trim().replace(/\s/g,'').replace(',','.'),u:d.querySelector('.u').value.trim(),pu:d.querySelector('.pu').value.trim().replace(/\s/g,'').replace(',','.'),tva:d.querySelector('.tv').value,vid:d._vid})).filter(l=>l.d||l.q||l.pu)}};
+const fcLire=()=>{const fm=$('#fFC'),v=k=>String(fm[k].value).trim();return{cli:{id:['','_autre'].includes(v('cid'))?'':v('cid'),nom:v('nom'),pro:v('pro'),adresse:v('adresse'),cp:v('cp'),ville:v('ville'),siren:v('pro')?v('siren').replace(/\s/g,''):'',tva:v('pro')?v('tvaC').replace(/\s/g,''):'',email:v('email'),...(fcA?{rcs:v('rcsF')}:{})},...(fcA?{achat:true,regime:v('regime')}:{}),livr:fcA?'':v('livr'),nature:v('nature'),delai:v('delai'),notes:v('notes'),
+  lignes:[...$('#fcL').querySelectorAll('.fl')].map(d=>({d:d.querySelector('.d').value.trim(),q:d.querySelector('.q').value.trim().replace(/\s/g,'').replace(',','.'),u:d.querySelector('.u').value.trim(),pu:d.querySelector('.pu').value.trim().replace(/\s/g,'').replace(',','.'),tva:fcA&&v('regime')!=='reel'?'0':d.querySelector('.tv').value,vid:d._vid})).filter(l=>l.d||l.q||l.pu)}};
 function fcCalc(){const t=fcTot(fcLire());$('#fcTot').innerHTML=`Total HT : ${eu2(t.ht)}<br>${t.T.filter(x=>x.k).map(x=>`TVA ${String(x.k).replace('.',',')} % : ${eu2(x.t)}<br>`).join('')}<strong>Total TTC : ${eu2(t.ttc)}</strong>`;$('#fcE').hidden=true}
-const fcPro=()=>document.querySelectorAll('#fFC .fcPro').forEach(e=>e.hidden=!$('#fFC').pro.value);
+const fcPro=()=>{const fm=$('#fFC');if(fcA)fm.pro.value='oui';document.querySelectorAll('#fFC .fcPro').forEach(e=>e.hidden=!fm.pro.value);document.querySelectorAll('#fFC .fcAch').forEach(e=>e.hidden=!fcA);document.querySelectorAll('#fFC .fcVte').forEach(e=>e.hidden=fcA);
+  $('#fcWho').textContent=fcA?'Fournisseur':'Client';$('#fcSir').textContent='SIRET ou SIREN du '+(fcA?'fournisseur':'client');$('#fcTvaL').textContent='N° de TVA du '+(fcA?'fournisseur':'client');fcTv()};
+const fcTv=()=>{const no=fcA&&$('#fFC').regime.value!=='reel';$('#fcL').querySelectorAll('.tv').forEach(e=>{e.disabled=no;e.closest('label').style.visibility=no?'hidden':''})};
 /* infos du client : la dernière facture qu'on lui a faite, sinon sa fiche dans Vente */
-function fcCli(id){const fm=$('#fFC'),p=FC.filter(f=>f.cli&&f.cli.id===id).sort((a,b)=>(b.cree||'').localeCompare(a.cree||''))[0],c=VCL.find(x=>x.id===id)||{},x=p?p.cli:{nom:c.nom,pro:'oui',adresse:c.adresse,cp:c.cp,ville:c.commune,email:c.email};
+function fcCli(id){const fm=$('#fFC');if(fcA){const p=FC.filter(f=>f.achat&&f.cli&&f.cli.id===id).sort((a,b)=>(b.cree||'').localeCompare(a.cree||''))[0],c=F.find(x=>x.id===id)||VAC.filter(a=>'n:'+vSlug(a.four)===id).map(a=>({nom:a.four,commune:a.commune}))[0]||{},x=p?p.cli:{nom:c.nom,adresse:c.adresse,cp:c.cp,ville:c.commune};
+    for(const[k,v]of Object.entries({nom:x.nom,adresse:x.adresse,cp:x.cp,ville:x.ville,siren:x.siren,tvaC:x.tva,rcsF:x.rcs,email:x.email||c.email,regime:p?p.regime:''}))fm[k].value=v||'';fcPro();return}
+  const p=FC.filter(f=>!f.achat&&f.cli&&f.cli.id===id).sort((a,b)=>(b.cree||'').localeCompare(a.cree||''))[0],c=VCL.find(x=>x.id===id)||{},x=p?p.cli:{nom:c.nom,pro:'oui',adresse:c.adresse,cp:c.cp,ville:c.commune,email:c.email};
   for(const[k,v]of Object.entries({nom:x.nom,pro:x.pro??'oui',adresse:x.adresse,cp:x.cp,ville:x.ville,siren:x.siren,tvaC:x.tva,email:x.email||c.email}))fm[k].value=v||'';fcPro()}
-const fcVL=v=>({d:['PAILLE',v.type&&v.type!=='autre'?v.type.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase():'',num(v.bottes)&&num(v.t)?'BALLOTS DE '+Math.round(num(v.t)*100/num(v.bottes))*10+'KG':'',v.date?v.date.slice(8,10)+'/'+v.date.slice(5,7)+'/'+v.date.slice(2,4):''].filter(Boolean).join(' '),q:v.t,u:'t',pu:v.prix,vid:v.id});
-function openFC(id,cid){if(!fcOk())return;const f=FC.find(x=>x.id===id),fm=$('#fFC');fcE=id||null;fm.reset();$('#fcL').innerHTML='';$('#fcE').hidden=true;const cur=f?(f.cli||{}).id||'_autre':cid||'';
-  fm.cid.innerHTML='<option value="">Choisir…</option><option value="_autre">Autre client (à taper)</option>'+[...VCL].sort((a,b)=>(a.nom||'').localeCompare(b.nom||'')).map(c=>`<option value="${esc(c.id)}">${esc(c.nom)}${c.commune?' · '+esc(c.commune):''}</option>`).join('');
+const fcVL=v=>({d:['PAILLE',v.type&&v.type!=='autre'?v.type.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase():'',num(v.bottes)&&num(v.t)?'BALLOTS DE '+Math.round(num(v.t)*100/num(v.bottes))*10+'KG':'',v.date?v.date.slice(8,10)+'/'+v.date.slice(5,7)+'/'+v.date.slice(2,4):''].filter(Boolean).join(' '),q:v.t,u:'t',pu:v.prix,vid:v.vid||v.id});
+const fcDispo=c=>fcA?faAchats().filter(a=>a.fk===c):fcVentes().filter(v=>v.cid===c).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+const fcTiers=()=>{if(!fcA)return VCL;const M=new Map(F.map(x=>[x.id,{id:x.id,nom:x.nom,commune:x.commune}]));VAC.forEach(a=>{const k=fkNom(a.four);if(!M.has(k))M.set(k,{id:k,nom:a.four,commune:a.commune})});return[...M.values()]};
+function openFC(id,cid,ach){if(!fcOk())return;const f=FC.find(x=>x.id===id),fm=$('#fFC');fcE=id||null;fcA=f?!!f.achat:!!ach;fm.reset();$('#fcL').innerHTML='';$('#fcE').hidden=true;const cur=f?(f.cli||{}).id||'_autre':cid||'';
+  fm.cid.innerHTML='<option value="">Choisir…</option><option value="_autre">'+(fcA?'Autre fournisseur':'Autre client')+' (à taper)</option>'+[...fcTiers()].sort((a,b)=>(a.nom||'').localeCompare(b.nom||'')).map(c=>`<option value="${esc(c.id)}">${esc(c.nom)}${c.commune?' · '+esc(c.commune):''}</option>`).join('');
   if(cur&&![...fm.cid.options].some(o=>o.value===cur))fm.cid.add(new Option((f&&f.cli.nom)||vNom(cur),cur));fm.cid.value=cur;fm.delai.value=f?f.delai:FR.delai||30;
-  if(f){const c=f.cli||{};for(const[k,v]of Object.entries({nom:c.nom,pro:c.pro,adresse:c.adresse,cp:c.cp,ville:c.ville,siren:c.siren,tvaC:c.tva,email:c.email,livr:f.livr,nature:f.nature,notes:f.notes}))fm[k].value=v||'';(f.lignes||[]).forEach(fcLigne)}
-  else if(cid){fcCli(cid);fcVentes().filter(v=>v.cid===cid).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(v=>fcLigne(fcVL(v)))}
+  if(f){const c=f.cli||{};for(const[k,v]of Object.entries({nom:c.nom,pro:c.pro,adresse:c.adresse,cp:c.cp,ville:c.ville,siren:c.siren,tvaC:c.tva,rcsF:c.rcs,regime:f.regime,email:c.email,livr:f.livr,nature:f.nature,notes:f.notes}))fm[k].value=v||'';(f.lignes||[]).forEach(fcLigne)}
+  else if(cid){fcCli(cid);fcDispo(cid).forEach(v=>fcLigne(fcVL(v)))}
   if(!$('#fcL').children.length)fcLigne();fcPro();fcCalc();
-  fm.cid.onchange=()=>{const c=fm.cid.value;$('#fcL').querySelectorAll('.fl').forEach(d=>{if(d._vid||!d.querySelector('.d').value)d.remove()});if(c&&c!=='_autre'){fcCli(c);fcVentes().filter(v=>v.cid===c).forEach(v=>fcLigne(fcVL(v)))}if(!$('#fcL').children.length)fcLigne();fcCalc()};
-  $('#dFCt').textContent=f?'Brouillon de facture':'Nouvelle facture';$('#delFC').hidden=!f;$('#dFC').showModal()}
-$('#addFC').onclick=()=>openFC(null);$('#cancelFC').onclick=()=>$('#dFC').close();$('#fcAdd').onclick=()=>{fcLigne();fcCalc()};
+  fm.cid.onchange=()=>{const c=fm.cid.value;$('#fcL').querySelectorAll('.fl').forEach(d=>{if(d._vid||!d.querySelector('.d').value)d.remove()});if(c&&c!=='_autre'){fcCli(c);fcDispo(c).forEach(v=>fcLigne(fcVL(v)))}if(!$('#fcL').children.length)fcLigne();fcTv();fcCalc()};
+  $('#dFCt').textContent=fcA?(f?'Brouillon de facture d\'achat':'Facture à la place du fournisseur'):f?'Brouillon de facture':'Nouvelle facture';$('#delFC').hidden=!f;$('#dFC').showModal()}
+$('#addFC').onclick=()=>openFC(null);$('#cancelFC').onclick=()=>$('#dFC').close();$('#fcAdd').onclick=()=>{fcLigne();fcTv();fcCalc()};$('#addFA').onclick=()=>openFC(null,'',true);$('#fFC').regime.addEventListener('change',()=>{fcTv();fcCalc()});
 $('#fFC').addEventListener('input',fcCalc);$('#fFC').pro.addEventListener('change',fcPro);
 const fcDoc=()=>{const old=FC.find(x=>x.id===fcE);return{...(old||{cree:new Date().toISOString()}),...fcLire(),id:fcE||uid()}};
-function fcErr(f){const N=/^-?\d+(\.\d+)?$/,c=f.cli;if(!c.nom||!c.adresse||!c.cp||!c.ville)return'Il manque le nom ou l\'adresse du client.';
+function fcErr(f){const N=/^-?\d+(\.\d+)?$/,c=f.cli;if(!c.nom||!c.adresse||!c.cp||!c.ville)return'Il manque le nom ou l\'adresse '+(f.achat?'du fournisseur.':'du client.');
+  if(f.achat){if(!/^(\d{9}|\d{14})$/.test(c.siren))return'Mets le SIRET du fournisseur (14 chiffres) ou son SIREN (9 chiffres).';if(!f.regime)return'Choisis le régime de TVA du fournisseur.';if(f.regime==='reel'&&!c.tva)return'Mets le n° de TVA du fournisseur.';if(f.regime==='reel'&&f.lignes.some(l=>!num(l.tva)))return'Ce fournisseur facture la TVA : choisis le taux sur chaque ligne.'}
   if(c.pro&&!/^(\d{9}|\d{14})$/.test(c.siren)&&!(c.tva&&!/^FR/i.test(c.tva)))return'Mets le SIRET du client (14 chiffres) ou son SIREN (9 chiffres).';
   if(!f.lignes.length)return'Ajoute au moins une ligne.';for(const l of f.lignes)if(!l.d||!N.test(l.q)||!N.test(l.pu))return'Chaque ligne doit avoir une désignation, une quantité et un prix.';
   if(fcTot(f).ttc<=0)return'Le total doit être supérieur à 0.';if(!/^\d+$/.test(f.delai)||+f.delai>60)return'Délai de paiement : 60 jours au maximum.';return''}
 const fcSay=t=>{const e=$('#fcE');e.textContent=t;e.hidden=!t};
-$('#saveFC').onclick=async()=>{const o=fcDoc();if(!o.cli.nom){fcSay('Mets au moins le nom du client.');return}if(await fcPut(o)){$('#dFC').close();toast('Brouillon enregistré')}};
+$('#saveFC').onclick=async()=>{const o=fcDoc();if(!o.cli.nom){fcSay('Mets au moins le nom.');return}if(await fcPut(o)){$('#dFC').close();toast('Brouillon enregistré')}};
+$('#manFC').onclick=async()=>{const f=fcDoc();if(!f.cli.nom||!f.regime||!/^(\d{9}|\d{14})$/.test(f.cli.siren)){fcSay('Pour le mandat, mets le nom, le SIRET et le régime de TVA du fournisseur.');return}try{fcDl(await fcMandat(f),'Mandat_'+f.cli.siren.slice(0,9)+'.pdf')}catch(e){fcSay('PDF impossible : vérifie ta connexion.')}};
 $('#prevFC').onclick=async()=>{const f=fcDoc();try{fcDl(await fcPDF({...f,em:FR}),'Apercu facture.pdf')}catch(e){fcSay('Aperçu impossible : vérifie ta connexion.')}};
 $('#delFC').onclick=async()=>{const f=FC.find(x=>x.id===fcE);if(!f||f.numero||!confirm('Supprimer ce brouillon ?'))return;$('#dFC').close();if(db){try{await db.doc('factures/'+f.id).delete()}catch(e){toast('Erreur : '+(e.message||e));return}}FC=FC.filter(x=>x.id!==f.id);db?fcRender():fcSaveL();toast('Brouillon supprimé',()=>fcPut(f))};
 /* validation : la base donne le numéro ; sans base (essai sur l'appareil), même règle ici */
 async function fcValide(o){if(!await fcPut(o))return null;let f;
   if(db){const{data,error}=await sb.rpc('facture_valider',{p_id:o.id});if(error){toast('Erreur : '+error.message);return null}f={...data,id:o.id}}
-  else{const d=today(),an=+d.slice(0,4),n=Math.max(0,...FC.filter(x=>x.an===an).map(x=>x.n),FR.departAn===String(an)?num(FR.depart):0)+1,e=new Date(d+'T12:00');e.setDate(e.getDate()+num(o.delai));f={...o,an,n,numero:(FR.prefixe||'')+String(an).slice(2)+String(n).padStart(8,'0'),date:d,echeance:e.toISOString().slice(0,10),em:{...FR}}}
+  else{const d=today(),an=+d.slice(0,4),se=o.achat?o.cli.siren.slice(0,9):'',n=Math.max(0,...FC.filter(x=>x.an===an&&(x.serie||'')===se).map(x=>x.n),!se&&FR.departAn===String(an)?num(FR.depart):0)+1,e=new Date(d+'T12:00');e.setDate(e.getDate()+num(o.delai));f={...o,an,n,serie:se,numero:se?'AF'+se+'-'+String(an).slice(2)+String(n).padStart(4,'0'):(FR.prefixe||'')+String(an).slice(2)+String(n).padStart(8,'0'),date:d,echeance:e.toISOString().slice(0,10),em:{...FR}}}
   const i=FC.findIndex(x=>x.id===f.id);i<0?FC.push(f):FC[i]=f;db?fcRender():fcSaveL();return f}
-async function fcMaj(f,st){for(const l of f.lignes||[]){const v=l.vid&&VVE.find(x=>x.id===l.vid);if(v&&v.statut!==st)await vput('vente_ventes',{...v,statut:st})}}
+async function fcMaj(f,st){if(f.achat){for(const l of f.lignes||[]){const a=String(l.vid||'').startsWith('r:')&&VAC.find(x=>'r:'+x.id===l.vid),n=st==='paye'?'paye':a&&a.statut==='paye'?'enleve':'';if(a&&n&&a.statut!==n)await vput('vente_achats',{...a,statut:n})}return}for(const l of f.lignes||[]){const v=l.vid&&VVE.find(x=>x.id===l.vid);if(v&&v.statut!==st)await vput('vente_ventes',{...v,statut:st})}}
 $('#fFC').onsubmit=async e=>{e.preventDefault();const o=fcDoc(),er=fcErr(o),b=$('#okFC');if(er){fcSay(er);return}
-  if(!confirm('Valider la facture de '+eu2(fcTot(o).ttc)+' TTC pour '+o.cli.nom+' ?\n\nElle reçoit son numéro définitif et ne pourra plus être modifiée.'))return;
+  if(!confirm('Valider la facture de '+eu2(fcTot(o).ttc)+' TTC '+(o.achat?'au nom de ':'pour ')+o.cli.nom+' ?\n\nElle reçoit son numéro définitif et ne pourra plus être modifiée.'))return;
   b.disabled=true;try{const f=await fcValide(o);if(!f){fcE=o.id;return}$('#dFC').close();await fcMaj(f,'facture');openFV(f.id);toast('Facture '+f.numero+' validée')}finally{b.disabled=false}};
 
 /* facture validée : envoyer, payer, avoir */
 function openFV(id){const f=FC.find(x=>x.id===id);if(!f)return;const k=fcStat(f),t=fcTot(f),o=FC.find(x=>x.id===(f.avoirDe||f.avoirId));$('#dFVt').textContent=(f.avoirDe?'Avoir ':'Facture ')+f.numero;
-  $('#fvI').innerHTML=`<p style="margin:0 0 8px"><strong>${esc(f.cli.nom)}</strong><br>${esc(fmtD(f.date))}${f.avoirDe?'':' · à payer avant le '+esc(fmtD(f.echeance))}</p><p style="margin:0 0 8px;font-size:22px;font-weight:700">${eu2(t.ttc)} TTC</p><p style="margin:0"><span class="st ${FCS[k].k}">${esc(FCS[k].l)}</span>${f.payeLe?' le '+esc(fmtD(f.payeLe)):f.envoyeLe?' envoyée le '+esc(fmtD(f.envoyeLe)):''}${o?' · '+(f.avoirDe?'annule la facture ':'avoir ')+esc(o.numero):''}</p>`;
-  const A=$('#fvA');A.innerHTML=(!f.avoirDe&&!f.avoirId?`<button type="button" class="btn del av">Faire un avoir</button>`:'')+(!f.avoirDe&&!f.avoirId?`<button type="button" class="btn pay">${f.payeLe?'Pas encore payée':'✓ Payée'}</button>`:'')+'<button type="button" class="btn pdf">PDF</button><button type="button" class="btn p env">Envoyer</button>';
+  $('#fvI').innerHTML=`<p style="margin:0 0 8px"><strong>${esc(f.cli.nom)}</strong><br>${esc(fmtD(f.date))}${f.avoirDe?'':' · à payer avant le '+esc(fmtD(f.echeance))}</p><p style="margin:0 0 8px;font-size:22px;font-weight:700">${eu2(t.ttc)} TTC</p><p style="margin:0"><span class="st ${FCS[k].k}">${esc(FCS[k].l)}</span>${f.payeLe?' le '+esc(fmtD(f.payeLe)):f.envoyeLe?' envoyée le '+esc(fmtD(f.envoyeLe)):''}${f.achat&&!f.avoirDe?(f.accepteLe?' · acceptée le '+esc(fmtD(f.accepteLe)):' · accord du fournisseur attendu'):''}${o?' · '+(f.avoirDe?'annule la facture ':'avoir ')+esc(o.numero):''}</p>`;
+  const A=$('#fvA');A.innerHTML=(f.achat&&!f.avoirDe?'<button type="button" class="btn man">Mandat à signer</button>':'')+(f.achat&&!f.avoirDe&&!f.avoirId?`<button type="button" class="btn acc">${f.accepteLe?'Pas encore acceptée':'✓ Acceptée par le fournisseur'}</button>`:'')+(!f.avoirDe&&!f.avoirId?`<button type="button" class="btn del av">Faire un avoir</button>`:'')+(!f.avoirDe&&!f.avoirId?`<button type="button" class="btn pay">${f.payeLe?'Pas encore payée':'✓ Payée'}</button>`:'')+'<button type="button" class="btn pdf">PDF</button><button type="button" class="btn p env">Envoyer</button>';
   A.querySelector('.pdf').onclick=async()=>{try{fcDl(await fcPDF(f),fcNomF(f))}catch(e){toast('PDF impossible : vérifie ta connexion')}};A.querySelector('.env').onclick=()=>fcEnv(f);
+  const ma=A.querySelector('.man');if(ma)ma.onclick=async()=>{try{fcDl(await fcMandat(f),'Mandat_'+f.cli.siren.slice(0,9)+'.pdf')}catch(e){toast('PDF impossible : vérifie ta connexion')}};
+  const ac=A.querySelector('.acc');if(ac)ac.onclick=async()=>{const n={...f,accepteLe:f.accepteLe?'':today()};if(await fcPut(n)){openFV(f.id);toast(n.accepteLe?'Accord du fournisseur noté':'Accord retiré')}};
   const p=A.querySelector('.pay');if(p)p.onclick=async()=>{const n={...f,payeLe:f.payeLe?'':today()};if(await fcPut(n)){await fcMaj(n,n.payeLe?'paye':'facture');openFV(f.id);toast(n.payeLe?'Facture payée':'Remise en attente de paiement')}};
   const a=A.querySelector('.av');if(a)a.onclick=async()=>{if(!confirm('Annuler toute la facture '+f.numero+' par un avoir ?\n\nL\'avoir reçoit son propre numéro et ne peut pas être supprimé.'))return;a.disabled=true;
-    const v=await fcValide({id:'av-'+f.id,cree:new Date().toISOString(),avoirDe:f.id,avoirNum:f.numero,avoirDate:f.date,cli:f.cli,livr:f.livr||'',nature:f.nature,delai:'0',notes:'',lignes:f.lignes.map(l=>({...l,q:String(-num(l.q)),vid:''}))});
+    const v=await fcValide({id:'av-'+f.id,cree:new Date().toISOString(),...(f.achat?{achat:true,regime:f.regime}:{}),avoirDe:f.id,avoirNum:f.numero,avoirDate:f.date,cli:f.cli,livr:f.livr||'',nature:f.nature,delai:'0',notes:'',lignes:f.lignes.map(l=>({...l,q:String(-num(l.q)),vid:''}))});
     if(!v){a.disabled=false;return}if(await fcPut({...f,avoirId:v.id}))await fcMaj(f,'livre');openFV(v.id);toast('Avoir '+v.numero+' créé')};
   if(!$('#dFV').open)$('#dFV').showModal()}
-const fcNomF=f=>(f.avoirDe?'AV':'FA')+f.numero+'_'+(f.cli.nom.normalize('NFD').replace(/[^A-Za-z0-9]/g,'').toUpperCase()||'CLIENT')+'.pdf';
+const fcNomF=f=>(f.avoirDe?'AV':f.achat?'':'FA')+f.numero+'_'+(f.cli.nom.normalize('NFD').replace(/[^A-Za-z0-9]/g,'').toUpperCase()||'CLIENT')+'.pdf';
 function fcDl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 /* téléphone : feuille de partage avec le PDF joint. Ordinateur : le PDF se télécharge et un mail prêt s'ouvre. */
-async function fcEnv(f){const nom=fcNomF(f),av=!!f.avoirDe,t=fcTot(f),suj=(av?'Avoir ':'Facture ')+f.numero+' - '+f.em.nom,txt='Bonjour,\n\nVeuillez trouver ci-joint '+(av?'l\'avoir ':'la facture ')+f.numero+' d\'un montant de '+eu2(t.ttc).replace(/\s/g,' ')+' TTC'+(av?'.':', à régler avant le '+fmtD(f.echeance)+'.')+'\n\nCordialement,\n'+f.em.nom;
+async function fcEnv(f){const nom=fcNomF(f),av=!!f.avoirDe,t=fcTot(f),suj=(av?'Avoir ':'Facture ')+f.numero+' - '+f.em.nom,txt='Bonjour,\n\nVeuillez trouver ci-joint '+(av?'l\'avoir ':'la facture ')+f.numero+' d\'un montant de '+eu2(t.ttc).replace(/\s/g,' ')+' TTC'+(av?'.':(f.achat?', que nous réglerons au plus tard le ':', à régler avant le ')+fmtD(f.echeance)+'.')+(f.achat?'\n\nCette '+(av?'pièce':'facture')+' est établie par nos soins, en votre nom (autofacturation). Merci de nous la renvoyer signée pour accord, ou de nous signaler toute erreur.':'')+'\n\nCordialement,\n'+f.em.nom;
   let b;try{b=await fcPDF(f)}catch(e){toast('PDF impossible : vérifie ta connexion');return}const file=new File([b],nom,{type:'application/pdf'});
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:suj,text:txt})}catch(e){if(e.name!=='AbortError'){fcDl(b,nom);toast('Partage impossible : le PDF est téléchargé')}return}}
   else{fcDl(b,nom);location.href='mailto:'+encodeURIComponent(f.cli.email||'').replace(/%40/g,'@')+'?subject='+encodeURIComponent(suj)+'&body='+encodeURIComponent(txt)}
@@ -2295,17 +2332,18 @@ let pdfP=null,pdfLogo=null;
 const loadPDF=()=>pdfP||(pdfP=Promise.all([window.jspdf||new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';s.onload=ok;s.onerror=()=>{pdfP=null;ko(new Error('pdf'))};document.head.append(s)}),fetch('logo-facture.png').then(r=>r.blob()).then(b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>{pdfLogo=r.result;ok()};r.readAsDataURL(b)})).catch(()=>{})]));
 /* mise en page reprise du modèle de facture de l'entreprise (cadre, grille, table de TVA, net à payer) */
 const FCT={'0':['V0','SANS TVA'],'5.5':['V2','TVA COLLECTEE TX REDUIT'],'10':['V3','TVA COLLECTEE TX INTERM.'],'20':['V1','TVA COLLECTEE TX NORMAL']};
-async function fcPDF(f){await loadPDF();const d=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),E=f.em||FR,c=f.cli,t=fcTot(f),av=!!f.avoirDe,G=[205,205,205];
+async function fcPDF(f){await loadPDF();const d=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),E=f.em||FR,c=f.cli,t=fcTot(f),av=!!f.avoirDe,ach=!!f.achat,En=[E.forme,E.nom].filter(Boolean).join(' '),G=[205,205,205];
   const cl=x=>String(x??'').replace(/[\u202f\u00a0\u2009]/g,' ').replace(/[^\n\x20-\x7e\u00a0-\u00ff€œŒ–—‘’“”…•]/g,'?');
   const T=(x,a,b,o={})=>{d.setFont('helvetica',(o.b?'bold':'')+(o.i?'italic':'')||'normal');d.setFontSize(o.s||9);const L=o.w?d.splitTextToSize(cl(x),o.w):cl(x).split('\n'),h=(o.s||9)*.41;L.forEach((l,i)=>d.text(l,a,b+i*h,{align:o.a||'left'}));return b+L.length*h};
   const nb=(x,m=2)=>num(x).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:m}),box=(x,y,w,h,g)=>{if(g){d.setFillColor(...G);d.rect(x,y,w,h,'FD')}else d.rect(x,y,w,h)};
   const V=[8.5,116.7,140.7,166,193,201.5],Y0=95,YH=102,Y1=196,doc=(av?'Avoir':'Facture');let pg=0;
   const tete=()=>{pg++;if(pg>1)d.addPage();d.setDrawColor(0);d.setTextColor(0);
     if(!f.numero){d.setTextColor(205,205,205);d.setFont('helvetica','normal');d.setFontSize(80);d.text('BROUILLON',55,222,{angle:47});d.setTextColor(0)}
-    d.setLineWidth(.25);d.roundedRect(9.5,6,191,44.5,2.5,2.5);if(pdfLogo)try{d.addImage(pdfLogo,'PNG',14.5,10.2,81,36.1)}catch(e){}
-    let y=T([E.forme,E.nom].filter(Boolean).join(' '),112,15.5,{b:1,i:1,s:13,w:86});y=T([E.adresse,[E.cp,E.ville].filter(Boolean).join(' ')].filter(Boolean).join('\n').toUpperCase(),112,y+1,{b:1,s:10,w:86});y=T(String(E.tel||''),112,y+1.6,{s:7.5,w:86});if(E.email)T('Email : '+E.email,112,y+1.2,{s:7.5});
-    T([c.nom,c.adresse,[c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join('\n').toUpperCase(),110.5,57.5,{b:1,s:10.5,w:90});
-    if(c.siren)T((c.siren.length===14?'N° SIRET : ':'N° SIREN : ')+c.siren,9.3,80.5,{s:7.5});if(c.tva)T('N° de TVA : '+c.tva,53,80.5,{s:7.5});if(f.livr)T('Livré à : '+f.livr,9.3,84.6,{s:7.5,w:190});
+    d.setLineWidth(.25);d.roundedRect(9.5,6,191,44.5,2.5,2.5);const V1=ach?{n:c.nom,a:c.adresse,v:[c.cp,c.ville],t:'',e:c.email}:{n:En,a:E.adresse,v:[E.cp,E.ville],t:E.tel,e:E.email},D1=ach?{n:En,a:E.adresse,v:[E.cp,E.ville],s:E.siret,t:E.tva}:{n:c.nom,a:c.adresse,v:[c.cp,c.ville],s:c.siren,t:c.tva};
+    if(ach){let q=T('AUTOFACTURATION',14.5,18,{b:1,s:16});T((av?'Avoir établi':'Facture établie')+' par '+En+', au nom et pour le compte de '+c.nom+'.',14.5,q+1,{s:9,w:84})}else if(pdfLogo)try{d.addImage(pdfLogo,'PNG',14.5,10.2,81,36.1)}catch(e){}
+    let y=T(V1.n,112,15.5,{b:1,i:1,s:13,w:86});y=T([V1.a,V1.v.filter(Boolean).join(' ')].filter(Boolean).join('\n').toUpperCase(),112,y+1,{b:1,s:10,w:86});y=T(String(V1.t||''),112,y+1.6,{s:7.5,w:86});if(V1.e)T('Email : '+V1.e,112,y+1.2,{s:7.5});
+    T([D1.n,D1.a,D1.v.filter(Boolean).join(' ')].filter(Boolean).join('\n').toUpperCase(),110.5,57.5,{b:1,s:10.5,w:90});
+    if(D1.s)T((String(D1.s).length===14?'N° SIRET : ':'N° SIREN : ')+D1.s,9.3,80.5,{s:7.5});if(D1.t)T('N° de TVA : '+D1.t,53,80.5,{s:7.5});if(f.livr)T('Livré à : '+f.livr,9.3,84.6,{s:7.5,w:190});
     T(doc+(f.numero?' N° '+f.numero+' du '+fmtD(f.date):' (brouillon, sans valeur)'),9.3,92.3,{s:10});T(av?'Annule la facture N° '+f.avoirNum+' du '+fmtD(f.avoirDate):'Type de vente : '+({biens:'Livraisons de biens',services:'Prestations de services',mixte:'Livraisons de biens et prestations de services'}[f.nature]||'Livraisons de biens'),av?92:100,92.3,{s:7.5});T('Page N° '+pg,200.5,92.3,{s:10,a:'right'});
     d.setLineWidth(.35);box(V[0],Y0,V[5]-V[0],YH-Y0,1);d.setLineWidth(.6);d.rect(V[0],Y0,V[5]-V[0],Y1-Y0);d.setLineWidth(.25);V.slice(1,5).forEach(x=>d.line(x,Y0,x,Y1));
     ['Désignations','Quantité','P.u. HT','Montant HT','Tva'].forEach((h,i)=>T(h,(V[i]+V[i+1])/2,Y0+4.7,{s:i===4?8.5:9.5,a:'center',b:i===3}));return YH+4.8};
@@ -2317,14 +2355,28 @@ async function fcPDF(f){await loadPDF();const d=new window.jspdf.jsPDF({unit:'mm
   t.T.forEach((x,i)=>{const k=FCT[String(x.k)]||['?',''],q=205.8+i*4.6;T(k[0],(W[0]+W[1])/2,q,{s:7.5,a:'center'});T(k[1],W[1]+1,q,{s:7.5});T(nb(x.k),(W[2]+W[3])/2,q,{s:7.5,a:'center'});T(eu2(x.b),W[4]-.8,q,{s:7.5,a:'right'});T(eu2(x.t),W[5]-.8,q,{s:7.5,a:'right'})});
   const tt=(a,b,q,o={})=>{T(a,174,q,{a:'right',s:9,...o});T(b,200.5,q,{a:'right',s:9,...o})};tt('Total H.T.',eu2(t.ht),202);tt('Net H.T.',eu2(t.ht),216,{b:1});tt('T.V.A.',eu2(t.tva),221.5);tt('Total T.T.C.',eu2(t.ttc),227,{b:1});
   let b=202+h+4;if(!av){const x='Date d\'échéance : '+(f.echeance?fmtD(f.echeance):(+f.delai?'à '+f.delai+' jours':'jour de la facture'));T(x,9.7,b,{b:1,s:8.5});d.setLineWidth(.3);d.line(9.7,b+.7,9.7+d.getTextWidth(cl(x)),b+.7);T('Mode de règlement : Virement',72,b,{s:8.5});b+=5}
-  const M=[f.notes,t.T.some(x=>!x.k)&&E.tvaDef==='0'?'TVA non applicable, art. 293 B du CGI':'',E.debits?"Option pour le paiement de la taxe d'après les débits":''].filter(Boolean).join('\n');if(M)b=T(M,9.7,b,{s:8,w:122});
-  if(!av&&E.iban){const q=Math.max(237,b+3);T('*** Paiement par virement ***\nIBAN : '+E.iban+(E.bic?' - BIC : '+E.bic:''),9.7,q,{b:1,s:11,w:124})}
+  const M=[f.notes,ach&&f.regime==='rfa'?'Sans TVA : exploitant agricole au remboursement forfaitaire (art. 298 quater du CGI)':'',(ach?f.regime==='franchise':t.T.some(x=>!x.k)&&E.tvaDef==='0')?'TVA non applicable, art. 293 B du CGI':'',!ach&&E.debits?"Option pour le paiement de la taxe d'après les débits":''].filter(Boolean).join('\n');if(M)b=T(M,9.7,b,{s:8,w:122});
+  if(ach){const q=Math.max(236,b+1);d.setLineWidth(.25);d.rect(9.7,q,122,262-q);T('Bon pour accord du fournisseur (date et signature) :',11.5,q+4.5,{s:8.5})}
+  if(!ach&&!av&&E.iban){const q=Math.max(237,b+3);T('*** Paiement par virement ***\nIBAN : '+E.iban+(E.bic?' - BIC : '+E.bic:''),9.7,q,{b:1,s:11,w:124})}
   d.setFillColor(...G);d.setLineWidth(.3);d.roundedRect(140.5,240,61,7.2,2.5,2.5,'FD');T(av?'Net à déduire':'Net à payer',174,245,{b:1,s:10,a:'right'});T(eu2(t.ttc),200.5,245,{b:1,s:10,a:'right'});
-  const sir=String(E.siret||'');let p=T('SIRET : '+sir+(E.tva?'  -  TVA : '+E.tva:''),9.7,268,{b:1,s:7.5});
-  p=T([[E.forme,E.nom].filter(Boolean).join(' ')+(E.capital?' au capital de '+E.capital.replace(/\s*€$/,'')+' €':''),E.rcs?'RCS '+E.rcs+' '+sir.slice(0,9):''].filter(Boolean).join('  -  '),9.7,p,{s:7.5});
-  if(!av)T('Nos conditions de vente ne prévoient pas d\'escompte pour paiement anticipé. En cas de retard de paiement, sera exigible, conformément à l\'article L 441-10 du code de commerce, une pénalité calculée sur la base de trois fois le taux de l\'intérêt légal en vigueur'+(c.pro?', ainsi qu\'une indemnité forfaitaire de 40 € pour frais de recouvrement':'')+'. Les marchandises livrées demeurent notre propriété jusqu\'au paiement intégral du prix.',9.7,p,{s:7.5,w:184});
+  const sir=String((ach?c.siren:E.siret)||'');let p=T((sir.length===9?'SIREN : ':'SIRET : ')+sir+((ach?c.tva:E.tva)?'  -  TVA : '+(ach?c.tva:E.tva):''),9.7,268,{b:1,s:7.5});
+  p=ach?T([c.nom,c.rcs].filter(Boolean).join('  -  '),9.7,p,{s:7.5}):T([[E.forme,E.nom].filter(Boolean).join(' ')+(E.capital?' au capital de '+E.capital.replace(/\s*€$/,'')+' €':''),E.rcs?'RCS '+E.rcs+' '+sir.slice(0,9):''].filter(Boolean).join('  -  '),9.7,p,{s:7.5});
+  if(!av)T((ach?'Pas':'Nos conditions de vente ne prévoient pas')+' d\'escompte pour paiement anticipé. En cas de retard de paiement, sera exigible, conformément à l\'article L 441-10 du code de commerce, une pénalité calculée sur la base de trois fois le taux de l\'intérêt légal en vigueur'+(c.pro?', ainsi qu\'une indemnité forfaitaire de 40 € pour frais de recouvrement':'')+(ach?'.':'. Les marchandises livrées demeurent notre propriété jusqu\'au paiement intégral du prix.'),9.7,p,{s:7.5,w:184});
   return d.output('blob')}
-Object.assign(HD,{factures:{q:'la facture',L:{numero:'Numéro',date:'Date',echeance:'Échéance',envoyeLe:'Envoyée le',payeLe:'Payée le',notes:'Note'},v:{date:v=>fmtD(v),echeance:v=>fmtD(v),envoyeLe:v=>fmtD(v),payeLe:v=>fmtD(v)},geo:[]},facture_reglages:{q:'les réglages',L:{nom:'Nom',siret:'SIRET',iban:'IBAN',tvaDef:'TVA habituelle',delai:'Délai (jours)'},v:{},geo:[]}});
+/* mandat : signé une fois par le fournisseur, avant la première facture faite à sa place */
+async function fcMandat(f){await loadPDF();const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),E=FR.nom?FR:f.em,c=f.cli,En=[E.forme,E.nom].filter(Boolean).join(' ');let y=25;
+  const P=(x,o={})=>{d.setFont('helvetica',o.b?'bold':'normal');d.setFontSize(o.s||11);const L=d.splitTextToSize(String(x).replace(/[\u202f\u00a0]/g,' '),170);d.text(L,20,y);y+=L.length*(o.s||11)*.45+(o.g??4)};
+  P('Mandat de facturation (autofacturation)',{b:1,s:16,g:8});P('Article 289, I-2 du code général des impôts',{s:9,g:8});
+  P('Le fournisseur (mandant)',{b:1,g:1});P([c.nom,c.adresse,[c.cp,c.ville].filter(Boolean).join(' '),(c.siren.length===14?'SIRET ':'SIREN ')+c.siren+(c.tva?' - TVA '+c.tva:'')].join('\n'));
+  P('L\'acheteur (mandataire)',{b:1,g:1});P([En,E.adresse,[E.cp,E.ville].filter(Boolean).join(' '),'SIRET '+E.siret+(E.tva?' - TVA '+E.tva:'')].join('\n'),{g:7});
+  [['1. Objet','Le fournisseur donne mandat à l\'acheteur, qui l\'accepte, d\'établir en son nom et pour son compte les factures et avoirs des marchandises qu\'il lui vend.'],
+   ['2. Régime de TVA du fournisseur',{reel:'Le fournisseur déclare être redevable de la TVA et facturer cette taxe.',rfa:'Le fournisseur déclare être exploitant agricole non redevable de la TVA, au remboursement forfaitaire agricole.',franchise:'Le fournisseur déclare bénéficier de la franchise en base de TVA.'}[f.regime]+' Il prévient l\'acheteur sans attendre si sa situation change.'],
+   ['3. Numérotation et mention','Les factures suivent une suite de numéros réservée à ce fournisseur (AF'+c.siren.slice(0,9)+'-...) et portent la mention « Autofacturation ».'],
+   ['4. Accord sur chaque facture','L\'acheteur envoie chaque facture au fournisseur. Celui-ci la renvoie signée, ou signale par écrit ses erreurs dans les 15 jours. Sans remarque dans ce délai, la facture est réputée acceptée.'],
+   ['5. Responsabilité','Le fournisseur reste responsable de ses obligations de facturation et de TVA, et reverse la TVA mentionnée sur les factures établies en son nom. Il demande sans attendre toute facture qui ne lui serait pas parvenue.'],
+   ['6. Durée','Ce mandat prend effet à sa signature, pour une durée indéterminée. Chacun peut y mettre fin par écrit, avec un préavis d\'un mois.']].forEach(([a,b])=>{P(a,{b:1,g:.5});P(b,{s:10.5,g:3.5})});
+  y+=4;P('Fait en deux exemplaires, à ............................................ le ..............................',{g:9});d.setFont('helvetica','bold');d.text('Le fournisseur',20,y);d.text('L\'acheteur',115,y);d.setFont('helvetica','normal');d.setFontSize(9);d.text('Nom et signature',20,y+5);d.text('Nom et signature',115,y+5);return d.output('blob')}
+Object.assign(HD,{factures:{q:'la facture',L:{numero:'Numéro',date:'Date',echeance:'Échéance',envoyeLe:'Envoyée le',accepteLe:'Acceptée le',payeLe:'Payée le',notes:'Note'},v:{date:v=>fmtD(v),echeance:v=>fmtD(v),envoyeLe:v=>fmtD(v),payeLe:v=>fmtD(v)},geo:[]},facture_reglages:{q:'les réglages',L:{nom:'Nom',siret:'SIRET',iban:'IBAN',tvaDef:'TVA habituelle',delai:'Délai (jours)'},v:{},geo:[]}});
 
 /* ---------- démarrage : base Supabase ---------- */
 route();initMap();render();
@@ -2992,7 +3044,7 @@ async function start(){db=mkDb();$('#logout').hidden=false;setTimeout(pushUI,0);
   const first=!location.hash||location.hash==='#accueil';
   await loadMe();
   if(ME.tmp)askPw();
-  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}if(can('facturation'))['factures','facture_reglages','vente_clients','vente_ventes'].forEach(t=>want.add(t));if(can('vente'))['vente_clients','vente_ventes','vente_achats'].forEach(t=>want.add(t));if(can('saison')||can('transport')||ME.admin)want.add('stockages');if(can('saison')||ME.admin)want.add('stock_mvts');if(can('transport')){want.add('transports');tLoadRef();if(ME.admin){want.add('transport_prospects');want.add('transport_optim')}}
+  const want=new Set();if(can('paille')||can('saison')){want.add('fournisseurs');want.add('parcelles')}if(can('paille'))want.add('achats');if(can('compost')){want.add('compost_tiers');want.add('compost_mvts')}if(can('facturation'))['factures','facture_reglages','vente_clients','vente_ventes','vente_achats','fournisseurs','achats'].forEach(t=>want.add(t));if(can('vente'))['vente_clients','vente_ventes','vente_achats'].forEach(t=>want.add(t));if(can('saison')||can('transport')||ME.admin)want.add('stockages');if(can('saison')||ME.admin)want.add('stock_mvts');if(can('transport')){want.add('transports');tLoadRef();if(ME.admin){want.add('transport_prospects');want.add('transport_optim')}}
   const got=new Set();const done=t=>{got.add(t);if(got.size>=want.size)setSync('Enregistré en ligne')};if(!want.size)setSync('');
   if(want.has('fournisseurs'))db.collection('fournisseurs').onSnapshot(s=>{const fst=!F.length;F=s.docs.map(x=>({...x.data(),id:x.id}));render();done('fournisseurs');if(fst)syncAll()},e=>setSync('Erreur de connexion : '+(e.message||e)));
   if(want.has('achats'))db.collection('achats').onSnapshot(s=>{A=s.docs.map(x=>({...x.data(),id:x.id}));render();done('achats')},e=>{});

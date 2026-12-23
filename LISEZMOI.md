@@ -129,3 +129,4 @@ Les km viennent du calcul d'itinéraire gratuit de l'IGN (trajet voiture) : pour
 1. Supabase > SQL Editor > New query : colle `facturation.sql`, puis « Run » (après `vente.sql`).
 2. Appli > Facturation > Réglages : remplis les coordonnées de l'entreprise.
 Une facture validée ne peut plus être modifiée ni supprimée : la base le refuse. Pour corriger, fais un avoir.
+Factures d'achat (autofacturation) : faites à la place du fournisseur, avec une suite de numéros par fournisseur. Faire signer le mandat avant la première.

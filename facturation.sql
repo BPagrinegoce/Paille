@@ -24,13 +24,20 @@ do $$ declare t text; begin
     execute 'create policy "facturation" on public.vente_clients for select to authenticated using (public.a_rubrique(''facturation''))';
     execute 'drop policy if exists "facturation" on public.vente_ventes';
     execute 'create policy "facturation" on public.vente_ventes for all to authenticated using (public.a_rubrique(''facturation'')) with check (public.a_rubrique(''facturation''))';
+    execute 'drop policy if exists "facturation" on public.vente_achats';
+    execute 'create policy "facturation" on public.vente_achats for all to authenticated using (public.a_rubrique(''facturation'')) with check (public.a_rubrique(''facturation''))';
   end if;
 end $$;
+-- factures d'achat (autofacturation) : lecture des fournisseurs et des achats de paille
+drop policy if exists "facturation" on public.fournisseurs;
+create policy "facturation" on public.fournisseurs for select to authenticated using (public.a_rubrique('facturation'));
+drop policy if exists "facturation" on public.achats;
+create policy "facturation" on public.achats for select to authenticated using (public.a_rubrique('facturation'));
 
 -- Une facture validée ne peut plus être ni modifiée ni supprimée (sauf envoyée, payée, avoir) ----------
 create or replace function public.facture_verrou() returns trigger
 language plpgsql set search_path = public as $$
-declare libre text[] := array['envoyeLe','payeLe','avoirId'];
+declare libre text[] := array['envoyeLe','accepteLe','payeLe','avoirId'];
 begin
   if current_setting('bp.facture', true) = 'oui' then
     return case when tg_op = 'DELETE' then old else new end;
@@ -58,7 +65,7 @@ create trigger facture_verrou_trg before insert or update or delete on public.fa
 -- Validation : donne le numéro suivant, la date du jour et l'échéance ----------------------------------
 create or replace function public.facture_valider(p_id text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare f jsonb; r jsonb; jour date := (now() at time zone 'Europe/Paris')::date; a int; k int;
+declare f jsonb; r jsonb; jour date := (now() at time zone 'Europe/Paris')::date; a int; k int; se text := '';
 begin
   if not public.a_rubrique('facturation') then raise exception 'Accès refusé'; end if;
   perform pg_advisory_xact_lock(7426001);            -- une validation à la fois : pas de doublon, pas de trou
@@ -69,11 +76,16 @@ begin
   select data into r from public.facture_reglages where id = 'entreprise';
   if coalesce(r->>'nom','') = '' or coalesce(r->>'siret','') = '' then raise exception 'Remplis d''abord les réglages de l''entreprise.'; end if;
   a := extract(year from jour);
-  select coalesce(max((data->>'n')::int), 0) into k from public.factures where data->>'an' = a::text;
-  if r->>'departAn' = a::text and coalesce(r->>'depart','') ~ '^\d+$' then k := greatest(k, (r->>'depart')::int); end if;
+  -- facture faite à la place d'un fournisseur : une suite de numéros par fournisseur (son SIREN)
+  if f->>'achat' = 'true' then
+    se := left(coalesce(f->'cli'->>'siren',''), 9);
+    if se !~ '^\d{9}$' then raise exception 'Il manque le SIREN du fournisseur.'; end if;
+  end if;
+  select coalesce(max((data->>'n')::int), 0) into k from public.factures where data->>'an' = a::text and coalesce(data->>'serie','') = se;
+  if se = '' and r->>'departAn' = a::text and coalesce(r->>'depart','') ~ '^\d+$' then k := greatest(k, (r->>'depart')::int); end if;
   k := k + 1;
-  f := f || jsonb_build_object('an', a, 'n', k,
-    'numero', coalesce(r->>'prefixe','') || lpad((a % 100)::text, 2, '0') || lpad(k::text, 8, '0'),
+  f := f || jsonb_build_object('an', a, 'n', k, 'serie', se,
+    'numero', case when se <> '' then 'AF' || se || '-' || lpad((a % 100)::text, 2, '0') || lpad(k::text, 4, '0') else coalesce(r->>'prefixe','') || lpad((a % 100)::text, 2, '0') || lpad(k::text, 8, '0') end,
     'date', jour, 'echeance', jour + coalesce(nullif(f->>'delai','')::int, 30),
     'valideLe', now(), 'em', r - array['depart','departAn']);
   perform set_config('bp.facture','oui',true);

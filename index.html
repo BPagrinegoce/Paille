@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-23c">
+<meta name="app-version" content="2026-12-23d">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -760,7 +760,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label>Nombre de bottes<input name="bottes" type="number" min="0" step="1" inputmode="numeric" placeholder="facultatif"></label>
   <label>Prix d'achat (€/t)<input name="prix" type="number" min="0" step="any" inputmode="decimal"></label>
   <label>Transport de l'achat (€)<input name="transport" type="number" min="0" step="any" inputmode="decimal" placeholder="facultatif"></label>
-  <label>Statut<select name="statut"><option value="commande">Commandé</option><option value="enleve">Enlevé</option><option value="paye">Payé</option></select></label>
+  <label>Statut<select name="statut"><option value="commande">Réservé</option><option value="enleve">Enlevé</option><option value="paye">Payé</option></select></label>
   <label>Total<input name="total" readonly tabindex="-1"></label>
   <label class="w">Notes<input name="notes" placeholder="Format des bottes, qualité, lieu d'enlèvement…"></label>
   <div class="act">
@@ -1940,7 +1940,7 @@ function drawCMap(){
 
 /* ---------- vente : clients, ventes, achat-revente (paille achetée déjà faite) ---------- */
 let VCL=[],VVE=[],VAC=[],vcE=null,vvE=null,vaE=null,vY=null,vvY=null,vaY=null,vStF=new Set(),vPlace=null,vmap=null,vlayer=null,vFit=false,vMiss=false;
-const VST={client:{l:'Client',c:'#5a8f29'},prospect:{l:'Prospect',c:'#B1B1B1'}},VSV={prevu:'Prévu',livre:'Livré',facture:'Facturé',paye:'Payé'},VSA={commande:'Commandé',enleve:'Enlevé',paye:'Payé'};
+const VST={client:{l:'Client',c:'#5a8f29'},prospect:{l:'Prospect',c:'#B1B1B1'}},VSV={prevu:'Prévu',livre:'Livré',facture:'Facturé',paye:'Payé'},VSA={commande:'Réservé',enleve:'Enlevé',paye:'Payé'};
 const vNom=id=>(VCL.find(c=>c.id===id)||{}).nom||'(supprimé)';
 const vSt=c=>VVE.some(v=>v.cid===c.id)?'client':VST[c.statut]?c.statut:'client'; /* un prospect qui a une vente devient client tout seul */
 const vTot=v=>num(v.t)*num(v.prix),vaTot=a=>num(a.t)*num(a.prix)+num(a.transport);
@@ -1995,7 +1995,7 @@ function drawVA(){ /* les lots pas finis restent visibles, même d'une saison pa
   const V=L.flatMap(a=>vaV(a.id)),m=vMarS(V),t=vSum(V.filter(v=>vMar(v)!==null),v=>num(v.t));
   $('#vaK').innerHTML=`<div><b>${fr(vSum(L,a=>num(a.t)),1)} t</b><span>achetées</span><small>${eur(vSum(L,vaTot))} transport compris</small></div><div><b>${fr(vSum(V,v=>num(v.t)),1)} t</b><span>revendues</span><small>${eur(vSum(V,vTot))}</small></div><div><b>${fr(vSum(L,a=>Math.max(0,vaR(a))),1)} t</b><span>reste à revendre</span></div><div><b${vCls(m)}>${eur(m)}</b><span>marge</span>${t?`<small>${fr(m/t,2)} €/t</small>`:''}</div>`;
   $('#vaL').innerHTML=L.length?L.map(a=>{const S=vaV(a.id).sort((x,y)=>(x.date||'').localeCompare(y.date||'')),R=vaR(a),mg=vMarS(S),ok=S.some(v=>vMar(v)!==null);
-    return `<article class="cc" style="--c:${R>0?'#e07a1f':'#5a8f29'}" data-id="${esc(a.id)}"><h4><span>${esc(a.four)}</span><span class="bdg">${esc(VSA[a.statut]||'Commandé')}</span></h4>
+    return `<article class="cc" style="--c:${R>0?'#e07a1f':'#5a8f29'}" data-id="${esc(a.id)}"><h4><span>${esc(a.four)}</span><span class="bdg">${esc(VSA[a.statut]||'Réservé')}</span></h4>
       <div class="why${R>0?'':' ok'}">${R>0?'Reste '+fr(R,1)+' t à revendre':R<0?fr(-R,1)+' t vendues en trop':'Tout est revendu'}</div>
       <div class="mt"><span>${esc(fmtD(a.date))}</span>${a.commune?`<span>${esc(a.commune)}</span>`:''}<span>${esc(a.type||'')}</span><span>${fr(num(a.t),1)} t${a.bottes?' · '+fr(num(a.bottes))+' bottes':''}</span>${num(a.prix)?`<span>Revient à ${fr(vaCpt(a),2)} €/t</span>`:'<span class="late">Prix d\'achat à compléter</span>'}</div>
       ${S.length?`<div>${S.map(v=>`<div class="rl"><span><button type="button" data-v="${esc(v.id)}">${esc(vNom(v.cid))}</button></span><span>${fr(num(v.t),1)} t${v.prix?' à '+fr(num(v.prix),2)+' €/t':''}</span></div>`).join('')}</div>`:''}

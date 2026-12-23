@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-23f">
+<meta name="app-version" content="2026-12-23g">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -353,8 +353,8 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
     <label class="w">Adresse du siège<input name="adresse" required></label>
     <label>Code postal<input name="cp" required inputmode="numeric"></label>
     <label>Ville<input name="ville" required></label>
-    <label>Téléphone<input name="tel" type="tel"></label>
-    <label>E-mail<input name="email" type="email"></label>
+    <label class="w">Contacts (un par ligne)<textarea name="tel" style="min-height:60px" placeholder="Prénom NOM : 06 00 00 00 00"></textarea></label>
+    <label class="w">E-mail<input name="email" type="email"></label>
     <h3>Paiement</h3>
     <label class="w">IBAN<input name="iban" placeholder="imprimé en bas de la facture"></label>
     <label>BIC<input name="bic"></label>
@@ -362,9 +362,9 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
     <h3>TVA et numéros</h3>
     <label>TVA habituelle<select name="tvaDef" required><option value="">Choisir…</option><option value="5.5">5,5 %</option><option value="10">10 %</option><option value="20">20 %</option><option value="0">Pas de TVA (franchise en base)</option></select></label>
     <label>TVA payée sur les débits<select name="debits"><option value="">Non</option><option value="oui">Oui (option prise)</option></select></label>
-    <label>Début des numéros<input name="prefixe" value="FA" maxlength="6" pattern="[A-Za-z0-9]+"></label>
-    <label>Dernier n° déjà utilisé cette année<input name="depart" type="number" min="0" step="1" placeholder="0 si aucun"></label>
-    <p class="w note" style="margin:0">Demande à ton comptable le taux de TVA de ta paille : il dépend de l'usage (alimentation des animaux, litière, énergie). Si vous faites déjà des factures ailleurs, garde un début de numéro différent, par exemple « BP ».</p>
+    <label>Lettres devant le n° (facultatif)<input name="prefixe" maxlength="6" pattern="[A-Za-z0-9]*" placeholder="vide = 2600000043"></label>
+    <label>Dernier n° déjà utilisé cette année<input name="depart" type="number" min="0" step="1" required placeholder="ex. 42, ou 0 si aucun"></label>
+    <p class="w note" style="margin:0">Demande à ton comptable le taux de TVA de ta paille : il dépend de l'usage (alimentation des animaux, litière, énergie). Délai de paiement à 0 = échéance le jour même. Si d'autres factures sont encore faites dans un autre logiciel, mets des lettres devant le numéro (par exemple « BP ») pour ne jamais avoir deux fois le même.</p>
     <div class="w"><button class="btn p">Enregistrer</button></div>
   </form>
 </section>
@@ -823,7 +823,7 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w">Adresse<input name="adresse" required></label>
   <label>Code postal<input name="cp" inputmode="numeric" required></label>
   <label>Ville<input name="ville" required></label>
-  <label class="fcPro">SIREN du client<input name="siren" inputmode="numeric" placeholder="9 chiffres"></label>
+  <label class="fcPro">SIRET ou SIREN du client<input name="siren" inputmode="numeric" placeholder="14 ou 9 chiffres"></label>
   <label class="fcPro">N° de TVA du client<input name="tvaC" placeholder="facultatif"></label>
   <label>E-mail<input name="email" type="email" placeholder="pour l'envoi"></label>
   <label>Adresse de livraison<input name="livr" placeholder="si elle est différente"></label>
@@ -2226,6 +2226,7 @@ function frFill(){const fm=$('#fFR');for(const k of FRK)if(FR[k]!=null)fm[k].val
 $('#fFR').onsubmit=async e=>{e.preventDefault();if(fcMiss){fcOk();return}const fm=e.target,o={id:'entreprise'};for(const k of FRK)o[k]=String(fm[k].value).trim();o.siret=o.siret.replace(/\s/g,'');
   if(!/^\d{14}$/.test(o.siret)){toast('Le SIRET doit faire 14 chiffres');fm.siret.focus();return}
   if(o.tvaDef!=='0'&&!o.tva){toast('Mets ton n° de TVA intracommunautaire');fm.tva.focus();return}
+  {const b=o.iban.replace(/\s/g,'').toUpperCase();if(b){let m=0;for(const ch of b.slice(4)+b.slice(0,4))for(const x of String(parseInt(ch,36)))m=(m*10+ +x)%97;if(!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(b)||m!==1){toast('IBAN incorrect : vérifie les chiffres');fm.iban.focus();return}o.iban=b.replace(/(.{4})(?=.)/g,'$1 ')}}
   o.departAn=o.depart?today().slice(0,4):'';
   if(db){try{await db.doc('facture_reglages/entreprise').set(o)}catch(x){toast('Erreur : '+(x.message||x));return}FR=o}else{FR=o;fcSaveL()}toast('Réglages enregistrés')};
 
@@ -2240,7 +2241,7 @@ const fcPro=()=>document.querySelectorAll('#fFC .fcPro').forEach(e=>e.hidden=!$(
 /* infos du client : la dernière facture qu'on lui a faite, sinon sa fiche dans Vente */
 function fcCli(id){const fm=$('#fFC'),p=FC.filter(f=>f.cli&&f.cli.id===id).sort((a,b)=>(b.cree||'').localeCompare(a.cree||''))[0],c=VCL.find(x=>x.id===id)||{},x=p?p.cli:{nom:c.nom,pro:'oui',adresse:c.adresse,cp:c.cp,ville:c.commune,email:c.email};
   for(const[k,v]of Object.entries({nom:x.nom,pro:x.pro??'oui',adresse:x.adresse,cp:x.cp,ville:x.ville,siren:x.siren,tvaC:x.tva,email:x.email||c.email}))fm[k].value=v||'';fcPro()}
-const fcVL=v=>({d:['Paille'+(v.type&&v.type!=='autre'?' '+({'blé':'de blé',orge:'d\'orge',colza:'de colza'}[v.type]||v.type):''),v.date?'livrée le '+fmtD(v.date):'',v.bottes?v.bottes+' bottes':''].filter(Boolean).join(', '),q:v.t,u:'t',pu:v.prix,vid:v.id});
+const fcVL=v=>({d:['PAILLE',v.type&&v.type!=='autre'?v.type.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase():'',num(v.bottes)&&num(v.t)?'BALLOTS DE '+Math.round(num(v.t)*100/num(v.bottes))*10+'KG':'',v.date?v.date.slice(8,10)+'/'+v.date.slice(5,7)+'/'+v.date.slice(2,4):''].filter(Boolean).join(' '),q:v.t,u:'t',pu:v.prix,vid:v.id});
 function openFC(id,cid){if(!fcOk())return;const f=FC.find(x=>x.id===id),fm=$('#fFC');fcE=id||null;fm.reset();$('#fcL').innerHTML='';$('#fcE').hidden=true;const cur=f?(f.cli||{}).id||'_autre':cid||'';
   fm.cid.innerHTML='<option value="">Choisir…</option><option value="_autre">Autre client (à taper)</option>'+[...VCL].sort((a,b)=>(a.nom||'').localeCompare(b.nom||'')).map(c=>`<option value="${esc(c.id)}">${esc(c.nom)}${c.commune?' · '+esc(c.commune):''}</option>`).join('');
   if(cur&&![...fm.cid.options].some(o=>o.value===cur))fm.cid.add(new Option((f&&f.cli.nom)||vNom(cur),cur));fm.cid.value=cur;fm.delai.value=f?f.delai:FR.delai||30;
@@ -2253,7 +2254,7 @@ $('#addFC').onclick=()=>openFC(null);$('#cancelFC').onclick=()=>$('#dFC').close(
 $('#fFC').addEventListener('input',fcCalc);$('#fFC').pro.addEventListener('change',fcPro);
 const fcDoc=()=>{const old=FC.find(x=>x.id===fcE);return{...(old||{cree:new Date().toISOString()}),...fcLire(),id:fcE||uid()}};
 function fcErr(f){const N=/^-?\d+(\.\d+)?$/,c=f.cli;if(!c.nom||!c.adresse||!c.cp||!c.ville)return'Il manque le nom ou l\'adresse du client.';
-  if(c.pro&&!/^\d{9}$/.test(c.siren)&&!(c.tva&&!/^FR/i.test(c.tva)))return'Mets le SIREN du client : 9 chiffres (les 9 premiers du SIRET).';
+  if(c.pro&&!/^(\d{9}|\d{14})$/.test(c.siren)&&!(c.tva&&!/^FR/i.test(c.tva)))return'Mets le SIRET du client (14 chiffres) ou son SIREN (9 chiffres).';
   if(!f.lignes.length)return'Ajoute au moins une ligne.';for(const l of f.lignes)if(!l.d||!N.test(l.q)||!N.test(l.pu))return'Chaque ligne doit avoir une désignation, une quantité et un prix.';
   if(fcTot(f).ttc<=0)return'Le total doit être supérieur à 0.';if(!/^\d+$/.test(f.delai)||+f.delai>60)return'Délai de paiement : 60 jours au maximum.';return''}
 const fcSay=t=>{const e=$('#fcE');e.textContent=t;e.hidden=!t};
@@ -2263,7 +2264,7 @@ $('#delFC').onclick=async()=>{const f=FC.find(x=>x.id===fcE);if(!f||f.numero||!c
 /* validation : la base donne le numéro ; sans base (essai sur l'appareil), même règle ici */
 async function fcValide(o){if(!await fcPut(o))return null;let f;
   if(db){const{data,error}=await sb.rpc('facture_valider',{p_id:o.id});if(error){toast('Erreur : '+error.message);return null}f={...data,id:o.id}}
-  else{const d=today(),an=+d.slice(0,4),n=Math.max(0,...FC.filter(x=>x.an===an).map(x=>x.n),FR.departAn===String(an)?num(FR.depart):0)+1,e=new Date(d+'T12:00');e.setDate(e.getDate()+num(o.delai));f={...o,an,n,numero:(FR.prefixe||'FA')+'-'+an+'-'+String(n).padStart(4,'0'),date:d,echeance:e.toISOString().slice(0,10),em:{...FR}}}
+  else{const d=today(),an=+d.slice(0,4),n=Math.max(0,...FC.filter(x=>x.an===an).map(x=>x.n),FR.departAn===String(an)?num(FR.depart):0)+1,e=new Date(d+'T12:00');e.setDate(e.getDate()+num(o.delai));f={...o,an,n,numero:(FR.prefixe||'')+String(an).slice(2)+String(n).padStart(8,'0'),date:d,echeance:e.toISOString().slice(0,10),em:{...FR}}}
   const i=FC.findIndex(x=>x.id===f.id);i<0?FC.push(f):FC[i]=f;db?fcRender():fcSaveL();return f}
 async function fcMaj(f,st){for(const l of f.lignes||[]){const v=l.vid&&VVE.find(x=>x.id===l.vid);if(v&&v.statut!==st)await vput('vente_ventes',{...v,statut:st})}}
 $('#fFC').onsubmit=async e=>{e.preventDefault();const o=fcDoc(),er=fcErr(o),b=$('#okFC');if(er){fcSay(er);return}
@@ -2280,7 +2281,7 @@ function openFV(id){const f=FC.find(x=>x.id===id);if(!f)return;const k=fcStat(f)
     const v=await fcValide({id:'av-'+f.id,cree:new Date().toISOString(),avoirDe:f.id,avoirNum:f.numero,avoirDate:f.date,cli:f.cli,livr:f.livr||'',nature:f.nature,delai:'0',notes:'',lignes:f.lignes.map(l=>({...l,q:String(-num(l.q)),vid:''}))});
     if(!v){a.disabled=false;return}if(await fcPut({...f,avoirId:v.id}))await fcMaj(f,'livre');openFV(v.id);toast('Avoir '+v.numero+' créé')};
   if(!$('#dFV').open)$('#dFV').showModal()}
-const fcNomF=f=>((f.avoirDe?'Avoir ':'Facture ')+f.numero+' '+f.cli.nom).normalize('NFC').replace(/[^\p{L}\d ._-]+/gu,' ').replace(/\s+/g,' ').trim()+'.pdf';
+const fcNomF=f=>(f.avoirDe?'AV':'FA')+f.numero+'_'+(f.cli.nom.normalize('NFD').replace(/[^A-Za-z0-9]/g,'').toUpperCase()||'CLIENT')+'.pdf';
 function fcDl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 /* téléphone : feuille de partage avec le PDF joint. Ordinateur : le PDF se télécharge et un mail prêt s'ouvre. */
 async function fcEnv(f){const nom=fcNomF(f),av=!!f.avoirDe,t=fcTot(f),suj=(av?'Avoir ':'Facture ')+f.numero+' - '+f.em.nom,txt='Bonjour,\n\nVeuillez trouver ci-joint '+(av?'l\'avoir ':'la facture ')+f.numero+' d\'un montant de '+eu2(t.ttc).replace(/\s/g,' ')+' TTC'+(av?'.':', à régler avant le '+fmtD(f.echeance)+'.')+'\n\nCordialement,\n'+f.em.nom;
@@ -2291,27 +2292,37 @@ async function fcEnv(f){const nom=fcNomF(f),av=!!f.avoirDe,t=fcTot(f),suj=(av?'A
 
 /* PDF */
 let pdfP=null,pdfLogo=null;
-const loadPDF=()=>pdfP||(pdfP=Promise.all([window.jspdf||new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';s.onload=ok;s.onerror=()=>{pdfP=null;ko(new Error('pdf'))};document.head.append(s)}),fetch('logo-tete.png').then(r=>r.blob()).then(b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>{pdfLogo=r.result;ok()};r.readAsDataURL(b)})).catch(()=>{})]));
-async function fcPDF(f){await loadPDF();const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),E=f.em||FR,c=f.cli,t=fcTot(f),X=15,R=195,av=!!f.avoirDe;
+const loadPDF=()=>pdfP||(pdfP=Promise.all([window.jspdf||new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';s.onload=ok;s.onerror=()=>{pdfP=null;ko(new Error('pdf'))};document.head.append(s)}),fetch('logo-facture.png').then(r=>r.blob()).then(b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>{pdfLogo=r.result;ok()};r.readAsDataURL(b)})).catch(()=>{})]));
+/* mise en page reprise du modèle de facture de l'entreprise (cadre, grille, table de TVA, net à payer) */
+const FCT={'0':['V0','SANS TVA'],'5.5':['V2','TVA COLLECTEE TX REDUIT'],'10':['V3','TVA COLLECTEE TX INTERM.'],'20':['V1','TVA COLLECTEE TX NORMAL']};
+async function fcPDF(f){await loadPDF();const d=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),E=f.em||FR,c=f.cli,t=fcTot(f),av=!!f.avoirDe,G=[205,205,205];
   const cl=x=>String(x??'').replace(/[\u202f\u00a0\u2009]/g,' ').replace(/[^\n\x20-\x7e\u00a0-\u00ff€œŒ–—‘’“”…•]/g,'?');
-  const T=(x,a,b,o={})=>{d.setFont('helvetica',o.b?'bold':'normal');d.setFontSize(o.s||10);const L=o.w?d.splitTextToSize(cl(x),o.w):[cl(x)];d.text(L,a,b,{align:o.a||'left'});return b+L.length*(o.s||10)*.42};
-  d.setTextColor(7,40,36);if(pdfLogo)try{d.addImage(pdfLogo,'PNG',X,12,24,24)}catch(e){}
-  let y=T(E.nom,43,17,{b:1,s:13,w:72});y=T([E.adresse,[E.cp,E.ville].filter(Boolean).join(' '),E.tel,E.email].filter(Boolean).join('\n'),43,y+.5,{s:9,w:72});
-  T(av?'AVOIR':'FACTURE',R,19,{b:1,s:20,a:'right'});T(f.numero||'BROUILLON - sans valeur',R,26,{b:1,s:11,a:'right'});let yr=T('Date : '+(fmtD(f.date)||fmtD(today())),R,32,{a:'right',s:9});
-  if(av)yr=T('Annule la facture '+f.avoirNum+' du '+fmtD(f.avoirDate),R,yr+.5,{a:'right',s:9});else yr=T(f.echeance?'À payer avant le '+fmtD(f.echeance):'Paiement sous '+f.delai+' jours',R,yr+.5,{a:'right',s:9});
-  y=Math.max(y,yr,44)+4;d.setFillColor(238,241,228);const y0=y,cw=d.splitTextToSize(cl(c.nom),82).length,ca=d.splitTextToSize(cl(c.adresse),82).length,hb=20+cw*4.6+ca*4+(c.siren?4:0)+(c.tva?4:0);d.roundedRect(110,y,85,hb-4,2,2,'F');
-  y=T('Client',113,y+5,{s:8});y=T(c.nom,113,y+1,{b:1,s:11,w:79});y=T(c.adresse,113,y+.4,{s:9.5,w:79});y=T([c.cp,c.ville].filter(Boolean).join(' '),113,y,{s:9.5});if(c.siren)y=T('SIREN : '+c.siren,113,y,{s:9});if(c.tva)y=T('TVA : '+c.tva,113,y,{s:9});
-  let yl=y0+5;if(f.livr)yl=T('Livré à : '+f.livr,X,yl,{s:9.5,w:88});T('Nature : '+({biens:'livraison de biens',services:'prestation de services',mixte:'livraison de biens et prestation de services'}[f.nature]||'livraison de biens'),X,yl+.5,{s:9.5,w:88});
-  y=y0+hb+4;const col=[X+2,117,136,162,R-2],P=h=>{d.addPage();y=20;if(h)head()},head=()=>{d.setFillColor(7,55,50);d.rect(X,y,R-X,8,'F');d.setTextColor(255,255,255);T('Désignation',col[0],y+5.4,{b:1,s:9});T('Quantité',col[1],y+5.4,{b:1,s:9,a:'right'});T('Prix HT',col[2]+3,y+5.4,{b:1,s:9,a:'right'});T('TVA',col[3]-6,y+5.4,{b:1,s:9,a:'right'});T('Total HT',col[4],y+5.4,{b:1,s:9,a:'right'});d.setTextColor(7,40,36);y+=8};head();
-  const n2=x=>num(x).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:4});
-  for(const l of f.lignes){d.setFont('helvetica','normal');d.setFontSize(9.5);const h=Math.max(8,d.splitTextToSize(cl(l.d),80).length*4+4);if(y+h>262)P(1);T(l.d,col[0],y+5.2,{s:9.5,w:80});T(num(l.q).toLocaleString('fr-FR',{maximumFractionDigits:3})+' '+(l.u||''),col[1],y+5.2,{s:9.5,a:'right'});T(n2(l.pu)+' €',col[2]+3,y+5.2,{s:9.5,a:'right'});T(String(num(l.tva)).replace('.',',')+' %',col[3]-6,y+5.2,{s:9.5,a:'right'});T(eu2(num(l.q)*num(l.pu)),col[4],y+5.2,{s:9.5,a:'right'});y+=h;d.setDrawColor(210,214,200);d.line(X,y,R,y)}
-  const pied=62;if(y+pied+t.T.length*5>272)P();y+=7;const ln=(a,b,o={})=>{T(a,150,y,{a:'right',...o});T(b,R-2,y,{a:'right',...o});y+=o.s?7:5.4};ln('Total HT',eu2(t.ht));for(const x of t.T)if(x.k)ln('TVA '+String(x.k).replace('.',',')+' % sur '+eu2(x.b),eu2(x.t));y+=1.5;ln(av?'Total TTC à déduire':'Total TTC à payer',eu2(t.ttc),{b:1,s:13});
-  y+=3;if(f.notes)y=T(f.notes,X,y,{s:9.5,w:180})+2;
-  if(t.T.some(x=>!x.k)&&E.tvaDef==='0')y=T('TVA non applicable, art. 293 B du CGI',X,y,{s:9,w:180})+1;if(E.debits)y=T("Option pour le paiement de la taxe d'après les débits",X,y,{s:9,w:180})+1;
-  if(!av){if(E.iban)y=T('Paiement par virement : IBAN '+E.iban+(E.bic?' - BIC '+E.bic:'')+(f.numero?' - référence '+f.numero:''),X,y,{b:1,s:9.5,w:180})+1.5;
-    T('Pas d\'escompte pour paiement anticipé. En cas de retard, pénalités au taux de trois fois l\'intérêt légal'+(c.pro?' et indemnité forfaitaire de 40 € pour frais de recouvrement.':'.'),X,y,{s:8.5,w:180})}
-  const np=d.getNumberOfPages(),sir=String(E.siret||''),ft=[E.nom+(E.forme?', '+E.forme:'')+(E.capital?' au capital de '+E.capital.replace(/\s*€$/,'')+' €':''),'SIRET '+sir+(E.rcs?' - RCS '+E.rcs+' '+sir.slice(0,9):''),E.tva?'TVA '+E.tva:''].filter(Boolean).join(' - ');
-  for(let i=1;i<=np;i++){d.setPage(i);d.setTextColor(90,100,95);T(ft,105,285,{s:8,a:'center',w:180});if(np>1)T(i+' / '+np,R,292,{s:8,a:'right'})}
+  const T=(x,a,b,o={})=>{d.setFont('helvetica',(o.b?'bold':'')+(o.i?'italic':'')||'normal');d.setFontSize(o.s||9);const L=o.w?d.splitTextToSize(cl(x),o.w):cl(x).split('\n'),h=(o.s||9)*.41;L.forEach((l,i)=>d.text(l,a,b+i*h,{align:o.a||'left'}));return b+L.length*h};
+  const nb=(x,m=2)=>num(x).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:m}),box=(x,y,w,h,g)=>{if(g){d.setFillColor(...G);d.rect(x,y,w,h,'FD')}else d.rect(x,y,w,h)};
+  const V=[8.5,116.7,140.7,166,193,201.5],Y0=95,YH=102,Y1=196,doc=(av?'Avoir':'Facture');let pg=0;
+  const tete=()=>{pg++;if(pg>1)d.addPage();d.setDrawColor(0);d.setTextColor(0);
+    if(!f.numero){d.setTextColor(205,205,205);d.setFont('helvetica','normal');d.setFontSize(80);d.text('BROUILLON',55,222,{angle:47});d.setTextColor(0)}
+    d.setLineWidth(.25);d.roundedRect(9.5,6,191,44.5,2.5,2.5);if(pdfLogo)try{d.addImage(pdfLogo,'PNG',14.5,10.2,81,36.1)}catch(e){}
+    let y=T([E.forme,E.nom].filter(Boolean).join(' '),112,15.5,{b:1,i:1,s:13,w:86});y=T([E.adresse,[E.cp,E.ville].filter(Boolean).join(' ')].filter(Boolean).join('\n').toUpperCase(),112,y+1,{b:1,s:10,w:86});y=T(String(E.tel||''),112,y+1.6,{s:7.5,w:86});if(E.email)T('Email : '+E.email,112,y+1.2,{s:7.5});
+    T([c.nom,c.adresse,[c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join('\n').toUpperCase(),110.5,57.5,{b:1,s:10.5,w:90});
+    if(c.siren)T((c.siren.length===14?'N° SIRET : ':'N° SIREN : ')+c.siren,9.3,80.5,{s:7.5});if(c.tva)T('N° de TVA : '+c.tva,53,80.5,{s:7.5});if(f.livr)T('Livré à : '+f.livr,9.3,84.6,{s:7.5,w:190});
+    T(doc+(f.numero?' N° '+f.numero+' du '+fmtD(f.date):' (brouillon, sans valeur)'),9.3,92.3,{s:10});T(av?'Annule la facture N° '+f.avoirNum+' du '+fmtD(f.avoirDate):'Type de vente : '+({biens:'Livraisons de biens',services:'Prestations de services',mixte:'Livraisons de biens et prestations de services'}[f.nature]||'Livraisons de biens'),av?92:100,92.3,{s:7.5});T('Page N° '+pg,200.5,92.3,{s:10,a:'right'});
+    d.setLineWidth(.35);box(V[0],Y0,V[5]-V[0],YH-Y0,1);d.setLineWidth(.6);d.rect(V[0],Y0,V[5]-V[0],Y1-Y0);d.setLineWidth(.25);V.slice(1,5).forEach(x=>d.line(x,Y0,x,Y1));
+    ['Désignations','Quantité','P.u. HT','Montant HT','Tva'].forEach((h,i)=>T(h,(V[i]+V[i+1])/2,Y0+4.7,{s:i===4?8.5:9.5,a:'center',b:i===3}));return YH+4.8};
+  let y=tete();for(const l of f.lignes){d.setFont('helvetica','normal');d.setFontSize(8.5);const n=d.splitTextToSize(cl(l.d),V[1]-V[0]-2.5).length,h=5.5+(n-1)*3.5;if(y+h-5.5>Y1-2){T('Suite page suivante',200.5,Y1+5,{s:8,a:'right'});y=tete()}
+    T(l.d,V[0]+1,y,{s:8.5,w:V[1]-V[0]-2.5});T(nb(l.q,3)+(l.u?' '+l.u:''),V[2]-.8,y,{s:8.5,a:'right'});T(nb(l.pu,4)+' €',V[3]-.8,y,{s:8.5,a:'right'});T(eu2(num(l.q)*num(l.pu)),V[4]-.8,y,{s:8.5,a:'right',b:1});T((FCT[String(num(l.tva))]||['?'])[0],(V[4]+V[5])/2,y,{s:8.5,a:'center'});y+=h}
+  /* table de TVA */
+  const W=[8.5,17,74.6,85.5,110,132.7],h=Math.max(13,t.T.length*4.6+2);box(W[0],197.8,W[5]-W[0],4.2,1);d.rect(W[0],202,W[5]-W[0],h);W.slice(1,5).forEach(x=>d.line(x,197.8,x,202+h));
+  ['Tva','Libellé','Taux','Base H.T.','Montant'].forEach((x,i)=>T(x,(W[i]+W[i+1])/2,201,{s:8.5,a:'center'}));
+  t.T.forEach((x,i)=>{const k=FCT[String(x.k)]||['?',''],q=205.8+i*4.6;T(k[0],(W[0]+W[1])/2,q,{s:7.5,a:'center'});T(k[1],W[1]+1,q,{s:7.5});T(nb(x.k),(W[2]+W[3])/2,q,{s:7.5,a:'center'});T(eu2(x.b),W[4]-.8,q,{s:7.5,a:'right'});T(eu2(x.t),W[5]-.8,q,{s:7.5,a:'right'})});
+  const tt=(a,b,q,o={})=>{T(a,174,q,{a:'right',s:9,...o});T(b,200.5,q,{a:'right',s:9,...o})};tt('Total H.T.',eu2(t.ht),202);tt('Net H.T.',eu2(t.ht),216,{b:1});tt('T.V.A.',eu2(t.tva),221.5);tt('Total T.T.C.',eu2(t.ttc),227,{b:1});
+  let b=202+h+4;if(!av){const x='Date d\'échéance : '+(f.echeance?fmtD(f.echeance):(+f.delai?'à '+f.delai+' jours':'jour de la facture'));T(x,9.7,b,{b:1,s:8.5});d.setLineWidth(.3);d.line(9.7,b+.7,9.7+d.getTextWidth(cl(x)),b+.7);T('Mode de règlement : Virement',72,b,{s:8.5});b+=5}
+  const M=[f.notes,t.T.some(x=>!x.k)&&E.tvaDef==='0'?'TVA non applicable, art. 293 B du CGI':'',E.debits?"Option pour le paiement de la taxe d'après les débits":''].filter(Boolean).join('\n');if(M)b=T(M,9.7,b,{s:8,w:122});
+  if(!av&&E.iban){const q=Math.max(237,b+3);T('*** Paiement par virement ***\nIBAN : '+E.iban+(E.bic?' - BIC : '+E.bic:''),9.7,q,{b:1,s:11,w:124})}
+  d.setFillColor(...G);d.setLineWidth(.3);d.roundedRect(140.5,240,61,7.2,2.5,2.5,'FD');T(av?'Net à déduire':'Net à payer',174,245,{b:1,s:10,a:'right'});T(eu2(t.ttc),200.5,245,{b:1,s:10,a:'right'});
+  const sir=String(E.siret||'');let p=T('SIRET : '+sir+(E.tva?'  -  TVA : '+E.tva:''),9.7,268,{b:1,s:7.5});
+  p=T([[E.forme,E.nom].filter(Boolean).join(' ')+(E.capital?' au capital de '+E.capital.replace(/\s*€$/,'')+' €':''),E.rcs?'RCS '+E.rcs+' '+sir.slice(0,9):''].filter(Boolean).join('  -  '),9.7,p,{s:7.5});
+  if(!av)T('Nos conditions de vente ne prévoient pas d\'escompte pour paiement anticipé. En cas de retard de paiement, sera exigible, conformément à l\'article L 441-10 du code de commerce, une pénalité calculée sur la base de trois fois le taux de l\'intérêt légal en vigueur'+(c.pro?', ainsi qu\'une indemnité forfaitaire de 40 € pour frais de recouvrement':'')+'. Les marchandises livrées demeurent notre propriété jusqu\'au paiement intégral du prix.',9.7,p,{s:7.5,w:184});
   return d.output('blob')}
 Object.assign(HD,{factures:{q:'la facture',L:{numero:'Numéro',date:'Date',echeance:'Échéance',envoyeLe:'Envoyée le',payeLe:'Payée le',notes:'Note'},v:{date:v=>fmtD(v),echeance:v=>fmtD(v),envoyeLe:v=>fmtD(v),payeLe:v=>fmtD(v)},geo:[]},facture_reglages:{q:'les réglages',L:{nom:'Nom',siret:'SIRET',iban:'IBAN',tvaDef:'TVA habituelle',delai:'Délai (jours)'},v:{},geo:[]}});
 

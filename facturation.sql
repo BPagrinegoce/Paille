@@ -73,7 +73,7 @@ begin
   if r->>'departAn' = a::text and coalesce(r->>'depart','') ~ '^\d+$' then k := greatest(k, (r->>'depart')::int); end if;
   k := k + 1;
   f := f || jsonb_build_object('an', a, 'n', k,
-    'numero', coalesce(nullif(r->>'prefixe',''),'FA') || '-' || a || '-' || lpad(k::text, 4, '0'),
+    'numero', coalesce(r->>'prefixe','') || lpad((a % 100)::text, 2, '0') || lpad(k::text, 8, '0'),
     'date', jour, 'echeance', jour + coalesce(nullif(f->>'delai','')::int, 30),
     'valideLe', now(), 'em', r - array['depart','departAn']);
   perform set_config('bp.facture','oui',true);

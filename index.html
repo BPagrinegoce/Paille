@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-23c">
+<meta name="app-version" content="2026-12-23d">
 <title>BP Agri Négoce</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -299,7 +299,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
   <p class="note" id="opMsg" role="status" style="font-weight:600"></p>
   <div class="scroll"><table class="stack tbl" id="opT"></table></div>
   <div class="dg" style="margin-top:16px">
-    <div class="pn"><h3>Lieux de départ</h3><p class="note" style="margin:4px 0 8px">« Camions » : le nombre à faire partir de ce lieu. Laisse vide si l'appli peut choisir.</p><div id="opD"></div></div>
+    <div class="pn"><h3>Lieux de départ</h3><p class="note" style="margin:4px 0 8px">« Camions » : le nombre à faire partir de ce lieu. Il baisse quand tu valides un transport. Laisse vide si l'appli peut choisir.</p><div id="opD"></div></div>
     <div class="pn"><h3>Camions à enchaîner</h3><div id="opC"></div></div>
   </div>
   <div id="opMap" style="margin-top:16px"></div>
@@ -309,7 +309,7 @@ details.stats>summary{cursor:pointer;font:700 24px "Barlow Condensed",sans-serif
     <label>Tonnes par camion<input name="t" inputmode="decimal"></label>
     <label>Km maximum par tournée<input name="kmMax" inputmode="numeric"></label>
     <p class="note w" style="margin:0">Prix d'un camion = km aller × prix au km + forfait. Un prix tapé à la main dans la fiche passe avant ce calcul.</p></form></details>
-  <details class="stats" id="opFw" hidden><summary>Transports faits</summary><div id="opF"></div></details>
+  <details class="stats" id="opFw" hidden><summary>Transports validés</summary><div id="opF"></div></details>
 </section>
 
 <section class="view" id="v-t-prosp">
@@ -793,6 +793,21 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w opTr">Note<input name="note" placeholder="facultatif"></label>
   <p class="w note" id="opErr" role="alert" style="color:light-dark(#b23a1e,#ff9b80);font-weight:600;margin:0" hidden></p>
   <div class="act"><button type="button" class="btn del" id="delOP">Supprimer</button><button type="button" class="btn" id="cancelOP">Annuler</button><button class="btn p" id="okOP">Enregistrer</button></div>
+</form></dialog>
+<dialog id="dOV"><form method="dialog" id="fOV" novalidate autocomplete="off">
+  <h3>Valider le transport</h3><p class="w note" id="ovS" style="margin:-4px 0 0"></p>
+  <fieldset class="w xres"><legend>Qui le fait ?</legend>
+    <label><input type="radio" name="par" value="transporteur" checked><span>Fait par un transporteur</span></label>
+    <label><input type="radio" name="par" value="attribution"><span>Envoyer dans Attribution</span></label></fieldset>
+  <label class="w ovT">Nom du transporteur<input name="nom" list="ovNoms" placeholder="facultatif"></label><datalist id="ovNoms"></datalist>
+  <label class="w ovA">Produit<select name="produit"><option value="paille">Paille</option><option value="compost">Compost</option><option value="tiers">Autre marchandise</option></select></label>
+  <label class="w ovA ovM">Client (donneur d'ordre)<input name="donneur" list="tDonList" placeholder="facultatif"></label>
+  <label class="w ovA ovM">Marchandise<input name="marchandise" list="tMarList" placeholder="facultatif"></label>
+  <label class="w">Date<input name="date" type="date"></label>
+  <label class="w ovA">Consignes pour le chauffeur<input name="consignes" placeholder="facultatif"></label>
+  <p class="w note ovA" id="ovN" style="margin:0"></p>
+  <p class="w note" id="ovE" role="alert" style="color:light-dark(#b23a1e,#ff9b80);font-weight:600;margin:0" hidden></p>
+  <div class="act"><button type="button" class="btn" id="cancelOV">Annuler</button><button class="btn p" id="okOV">Valider</button></div>
 </form></dialog>
 <dialog id="dPw"><form method="dialog" id="fPw">
   <h3>Choisis ton mot de passe</h3>
@@ -1910,9 +1925,10 @@ $('#itFrom').addEventListener('change',itDepToggle);
       box.innerHTML=L.map((f,i)=>`<button type="button" role="option" data-i="${i}"><strong>${esc(f.properties.label)}</strong></button>`).join('');box.hidden=false;
       box.querySelectorAll('button').forEach(b=>b.onpointerdown=e=>{e.preventDefault();const f=L[+b.dataset.i];inp.value=f.properties.label;itDepLL={l:f.properties.label,c:f.geometry.coordinates};box.hidden=true})}catch(e){}},220)});
   inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,200))}
+const tiPt=(t,k)=>{const p=t['pt'+k];return p&&p.label===t['lieu'+k]?p:{lat:null,lon:null}};
 const itPts=t=>{const ti=catOf(t)==='tiers';
-  return{c:{lat:ti?null:t.fourLat,lon:ti?null:t.fourLon,adr:ti?t.lieuC||'':[t.fourAdr,t.fourCom].filter(Boolean).join(' '),nom:(ti?t.lieuC:t.fourNom)||'le chargement'},
-    l:{lat:ti?null:t.cliLat,lon:ti?null:t.cliLon,adr:ti?t.lieuL||'':t.cliAdr||cliPlace(t.client),nom:(ti?t.lieuL:t.client)||'la livraison'}}};
+  return{c:{lat:ti?tiPt(t,'C').lat:t.fourLat,lon:ti?tiPt(t,'C').lon:t.fourLon,adr:ti?t.lieuC||'':[t.fourAdr,t.fourCom].filter(Boolean).join(' '),nom:(ti?t.lieuC:t.fourNom)||'le chargement'},
+    l:{lat:ti?tiPt(t,'L').lat:t.cliLat,lon:ti?tiPt(t,'L').lon:t.cliLon,adr:ti?t.lieuL||'':t.cliAdr||cliPlace(t.client),nom:(ti?t.lieuL:t.client)||'la livraison'}}};
 /* lieu d'un client sans adresse : la commune entre parenthèses « SCEA Hulmer (Hauteville-la-Guichard) », sinon le nom */
 function cliPlace(c){c=String(c||'').trim();if(!c)return'';const m=c.match(/\(([^()]+)\)\s*$/);return m?m[1].trim():c}
 const itOk=v=>v!==null&&v!==''&&v!==undefined&&isFinite(v);
@@ -2121,15 +2137,15 @@ function drawOP(){if(!$('#opT')||location.hash!=='#t-optim')return;const R=opCal
   $('#opK').innerHTML=[[R.n,'camions à faire'],[fr(km)+' km','chargés (aller)'],[eur(eu),'prix du transport'],[to?fr(eu/to,2)+' €/t':'—','en moyenne'],[fr(g)+' km','à vide évités']].map(([b,l])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(l)}</span></div>`).join('');
   const est=rows.some(r=>!r.sure),left=seul.reduce((s,x)=>s+x.n,0);
   $('#opMsg').textContent=[left?(deps.length?`${left} camion${left>1?'s':''} sans départ : augmente le nombre de camions d'un lieu, ou laisse-le vide.`:'Ajoute au moins un lieu de départ pour que l\'appli puisse choisir.'):'',opQ.size||opRun?'Calcul des km par la route…':est?'Les km avec ≈ sont estimés : la route n\'a pas pu être calculée.':''].filter(Boolean).join(' ');
-  const act=t=>`<td class="ed"><button type="button" class="edb ok" title="Marquer comme fait" aria-label="Marquer comme fait : ${esc(opS(t.arr))}">✓</button></td><td class="ed"><button type="button" class="edb mo" title="Modifier" aria-label="Modifier : ${esc(opS(t.arr))}">✎</button></td>`;
+  const act=(t,v)=>`<td class="ed">${v?`<button type="button" class="edb ok" title="Valider : transporteur ou Attribution" aria-label="Valider : ${esc(opS(t.arr))}">✓</button>`:''}</td><td class="ed"><button type="button" class="edb mo" title="Modifier" aria-label="Modifier : ${esc(opS(t.arr))}">✎</button></td>`;
   const inf=t=>[t.type==='autre'?'Autre transport':'Paille',t.date?fmtD(t.date):'',t.note].filter(Boolean).join(' · ');
-  $('#opT').innerHTML='<thead><tr><th>Départ</th><th>Arrivée</th><th class="n">Camions</th><th class="n">Km aller</th><th class="n">Prix / camion</th><th class="n">€/t</th><th class="ed"><span class="sr">Fait</span></th><th class="ed"><span class="sr">Modifier</span></th></tr></thead><tbody>'+
-    (rows.length||seul.length?rows.map(r=>`<tr data-id="${esc(r.t.id)}"><td><strong>${esc(opS(r.d))}</strong>${r.i<0?'<br><small class="note">départ imposé</small>':r.alt.length?`<br><small class="note">sinon ${r.alt.map(a=>esc(a.l)+' '+fr(a.km)+' km').join(', ')}</small>`:''}</td><td><strong>${esc(opS(r.t.arr))}</strong><br><small class="note">${esc(inf(r.t))}</small></td><td class="n">${r.n}</td><td class="n">${r.sure?'':'≈ '}${fr(r.km)}</td><td class="n">${eur(r.prix)}${r.man?'<br><small class="note">prix fixé</small>':''}</td><td class="n"><strong>${(r.prix/r.ton).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} €</strong></td>${act(r.t)}</tr>`).join('')
+  $('#opT').innerHTML='<thead><tr><th>Départ</th><th>Arrivée</th><th class="n">Camions</th><th class="n">Km aller</th><th class="n">Prix / camion</th><th class="n">€/t</th><th class="ed"><span class="sr">Valider</span></th><th class="ed"><span class="sr">Modifier</span></th></tr></thead><tbody>'+
+    (rows.length||seul.length?rows.map((r,ri)=>`<tr data-id="${esc(r.t.id)}" data-r="${ri}"><td><strong>${esc(opS(r.d))}</strong>${r.i<0?'<br><small class="note">départ imposé</small>':r.alt.length?`<br><small class="note">sinon ${r.alt.map(a=>esc(a.l)+' '+fr(a.km)+' km').join(', ')}</small>`:''}</td><td><strong>${esc(opS(r.t.arr))}</strong><br><small class="note">${esc(inf(r.t))}</small></td><td class="n">${r.n}</td><td class="n">${r.sure?'':'≈ '}${fr(r.km)}</td><td class="n">${eur(r.prix)}${r.man?'<br><small class="note">prix fixé</small>':''}</td><td class="n"><strong>${(r.prix/r.ton).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} €</strong></td>${act(r.t,1)}</tr>`).join('')
       +seul.map(x=>`<tr data-id="${esc(x.t.id)}"><td><strong style="color:light-dark(#b23a1e,#ff9b80)">Pas de départ</strong></td><td><strong>${esc(opS(x.t.arr))}</strong><br><small class="note">${esc(inf(x.t))}</small></td><td class="n">${x.n}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td>${act(x.t)}</tr>`).join('')
     :'<tr><td colspan="8"><div class="empty">Aucun transport à optimiser. Ajoute un départ, une arrivée ou les deux en haut.</div></td></tr>')+'</tbody>';
   $('#opT').querySelectorAll('tr[data-id]').forEach(r=>{const t=OP.find(x=>x.id===r.dataset.id);
     r.querySelector('.mo').onclick=()=>openOP('tr',t);
-    r.querySelector('.ok').onclick=()=>{opPut({...t,fait:today()});toast('Transport fait · '+opS(t.arr),()=>opPut(t))}});
+    const ok=r.querySelector('.ok');if(ok)ok.onclick=()=>openOV(rows[+r.dataset.r],par)});
   if(!$('#opD').contains(document.activeElement)){
     $('#opD').innerHTML=deps.length?`<table class="tbl"><thead><tr><th>Lieu</th><th class="n">Camions</th><th class="n">Prévus</th><th class="ed"><span class="sr">Modifier</span></th></tr></thead><tbody>${deps.map(d=>`<tr data-id="${esc(d.id)}"><td><strong>${esc(opS(d.p))}</strong></td><td class="n"><input class="opN" inputmode="numeric" value="${esc(d.nb??'')}" placeholder="auto" aria-label="Camions à faire partir de ${esc(opS(d.p))}" style="width:76px;text-align:end"></td><td class="n">${rows.filter(r=>opEst(r.d,d.p)<3).reduce((s,r)=>s+r.n,0)}</td><td class="ed"><button type="button" class="edb mo" aria-label="Modifier ${esc(opS(d.p))}">✎</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Aucun lieu de départ.</div>';
     $('#opD').querySelectorAll('tr[data-id]').forEach(r=>{const d=deps.find(x=>x.id===r.dataset.id);r.querySelector('.mo').onclick=()=>openOP('dep',d);
@@ -2137,9 +2153,45 @@ function drawOP(){if(!$('#opT')||location.hash!=='#t-optim')return;const R=opCal
   $('#opC').innerHTML=tours===null?'<div class="empty">Trop de camions pour chercher les enchaînements (80 au maximum).</div>':tours.length?tours.map((x,i)=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><strong>Tournée ${i+1}</strong> · ${fr(x.km)} km · <strong>${fr(gain[i])} km à vide évités</strong><ol style="margin:4px 0 0;padding-inline-start:22px">${x.L.map((l,j)=>`<li>${esc(opS(l.d))} → ${esc(opS(l.a))} <small class="note">(${fr(l.km)} km, puis ${fr(opD(l.a,x.L[(j+1)%x.L.length].d))} km à vide)</small></li>`).join('')}</ol></div>`).join(''):`<div class="empty">Rien à enchaîner pour l'instant : aucun retour à vide ne tombe près d'un autre chargement.</div>`;
   const fm=$('#opP');if(!fm.contains(document.activeElement))for(const k in OPDEF)fm[k].value=String(par[k]).replace('.',',');
   const F2=OP.filter(o=>o.k==='tr'&&o.fait).sort((a,b)=>b.fait.localeCompare(a.fait));$('#opFw').hidden=!F2.length;
-  $('#opF').innerHTML=F2.slice(0,50).map(t=>`<div data-id="${esc(t.id)}" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(fmtD(t.fait))} · <strong>${esc(opS(t.arr))}</strong> <small class="note">${esc(inf(t))}</small></span><button type="button" class="btn s">Remettre à faire</button></div>`).join('');
-  $('#opF').querySelectorAll('[data-id] button').forEach(b=>b.onclick=()=>{const t=OP.find(x=>x.id===b.parentElement.dataset.id);if(t)opPut({...t,fait:''})});
+  $('#opF').innerHTML=F2.slice(0,50).map(t=>`<div data-id="${esc(t.id)}" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(fmtD(t.fait))} · <strong>${esc(opS(t.arr))}</strong> <small class="note">${esc([opPar2(t),t.dep?'depuis '+opS(t.dep):'',opNb(t)>1?opNb(t)+' camions':'',inf(t)].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn s">Remettre à faire</button></div>`).join('');
+  $('#opF').querySelectorAll('[data-id] button').forEach(b=>b.onclick=()=>{const t=OP.find(x=>x.id===b.parentElement.dataset.id);if(t)opBack(t)});
   opDrawMap(R);opPump()}
+/* valider : fait par un transporteur, ou livraisons créées dans Attribution (une par camion, sans le prix : les chauffeurs les voient) */
+const opPar2=t=>t.par==='transporteur'?'Transporteur'+(t.transporteur?' : '+t.transporteur:''):t.par==='attribution'?(()=>{const L=TR.filter(x=>(t.trIds||[]).includes(x.id)),k=L.filter(x=>x.statut==='livre').length;return 'Dans Attribution'+(L.length?` (${k} livrée${k>1?'s':''} sur ${L.length})`:'')})():'';
+let ovR=null,ovP=null;
+const ovUI=()=>{const fm=$('#fOV'),a=fm.par.value==='attribution';fm.querySelectorAll('.ovA').forEach(e=>e.hidden=!a);fm.querySelectorAll('.ovT').forEach(e=>e.hidden=a);
+  if(a&&fm.produit.value!=='tiers')fm.querySelectorAll('.ovM').forEach(e=>e.hidden=true);$('#okOV').textContent=a?'Envoyer dans Attribution':'Valider'};
+function openOV(r,par){const fm=$('#fOV');fm.reset();ovR=r;ovP=par;$('#ovE').hidden=true;$('#ovS').textContent=`${opS(r.d)} → ${opS(r.t.arr)} · ${r.n} camion${r.n>1?'s':''}`;
+  fm.date.value=r.t.date||today();fm.produit.value=r.t.type==='autre'?'tiers':'paille';fm.consignes.value=r.t.note||'';
+  $('#ovNoms').innerHTML=[...new Set(OP.map(o=>o.transporteur).filter(Boolean))].sort().map(n=>`<option value="${esc(n)}">`).join('');
+  $('#ovN').textContent=(r.n>1?r.n+' livraisons seront créées, une par camion. ':'')+'Tu choisiras ensuite le chauffeur dans Attribution. Le prix n\'est pas envoyé.';ovUI();$('#dOV').showModal()}
+$('#fOV').addEventListener('change',ovUI);$('#cancelOV').onclick=()=>$('#dOV').close();
+/* une livraison : on retrouve la fiche du fournisseur, du client ou du stockage si l'adresse vient de l'appli */
+function opLiv(r,f,ton){const d=r.d,a=r.t.arr,o={id:uid(),date:f.date,chauffeur:'',chauffeurNom:'',envoye:'',statut:'a_faire',creePar:tMe(),poids:'',bottes:'',notes:'',cmr:[],optim:r.t.id,
+    consignes:[f.consignes,'environ '+fr(ton,1)+' t prévues'].filter(Boolean).join(' · ')};
+  if(f.produit==='tiers')return{...o,cat:'tiers',produit:'',client:'',type:'',fourId:'',fourNom:'',donneur:f.donneur,marchandise:f.marchandise,quantite:'',lieuC:opS(d),lieuL:opS(a),ptC:d,ptL:a};
+  const same=(x,p)=>x.nom===p.label&&(!opPt(x)||opEst({lat:+x.lat,lon:+x.lon},p)<1),st=f.produit==='paille'&&STK.find(x=>same(x,d)),fo=!st&&TLIEUX.find(x=>x.sorte===f.produit&&(f.produit==='paille'||x.role!=='client')&&same(x,d)),cl=TLIEUX.find(x=>x.sorte==='compost'&&x.role!=='fournisseur'&&same(x,a));
+  return{...o,cat:'perso',produit:f.produit,type:'',fourId:st?'st:'+st.id:fo?fo.id:'',fourNom:opS(d),fourCom:(st||fo||{}).commune||'',fourAdr:(st||fo||{}).adresse||'',fourTel:fo&&fo.tel||'',fourLat:d.lat,fourLon:d.lon,stockId:st?st.id:'',
+    client:opS(a),cliId:cl?cl.id:'',cliAdr:cl?[cl.adresse,cl.commune].filter(Boolean).join(' '):opS(a),cliLat:a.lat,cliLon:a.lon}}
+async function opTr(L){const ok=[];for(const o of L){if(db){try{await db.doc('transports/'+o.id).set(o)}catch(e){for(const x of ok)await tdel(x.id);throw e}}else await tput(o);ok.push(o)}}
+$('#fOV').onsubmit=async e=>{e.preventDefault();const fm=$('#fOV'),b=$('#okOV'),er=$('#ovE'),r=ovR;if(!r||b.disabled)return;er.hidden=true;
+  const cur=OP.find(x=>x.id===r.t.id);if(!cur||cur.fait||opNb(cur)<r.n){er.textContent='Ce transport a changé entre-temps : ferme et recommence.';er.hidden=false;return}
+  const a=fm.par.value==='attribution',f={date:fm.date.value||today(),produit:fm.produit.value,donneur:fm.donneur.value.trim(),marchandise:fm.marchandise.value.trim(),consignes:fm.consignes.value.trim()};
+  b.disabled=true;try{const L=a?Array.from({length:r.n},()=>opLiv(r,f,r.ton)):[];await opTr(L);
+    /* si l'appli a réparti ce transport entre plusieurs départs, on ne valide que les camions de cette ligne */
+    const lieu=OP.find(x=>x.k==='dep'&&opPt(x.p)&&opEst(x.p,r.d)<3&&num(x.nb)>0),moins=lieu?Math.min(r.n,num(lieu.nb)):0;
+    const part=opNb(cur)>r.n,rec={...cur,id:part?uid():cur.id,nb:String(r.n),dep:r.d,auto:!opPt(cur.dep),fait:today(),date:f.date,par:a?'attribution':'transporteur',transporteur:a?'':fm.nom.value.trim(),trIds:L.map(x=>x.id),lieuId:moins?lieu.id:'',moins};
+    const undo=async()=>{for(const x of L)await tdel(x.id);if(part)await opDel(rec.id);await opPut(cur);if(moins)await opPut(lieu)};
+    if(!await opPut(rec)||(part&&!await opPut({...cur,nb:String(opNb(cur)-r.n)}))){await undo();throw new Error('enregistrement impossible, rien n\'a été validé')}
+    if(moins)await opPut({...lieu,nb:String(num(lieu.nb)-moins)});
+    $('#dOV').close();toast(a?`${L.length} livraison${L.length>1?'s':''} dans Attribution · ${opS(cur.arr)}`:'Validé · '+opS(cur.arr)+(rec.transporteur?' · '+rec.transporteur:''),undo)}
+  catch(x){er.textContent='Problème : '+(x.message||x);er.hidden=false}finally{b.disabled=false}};
+async function opBack(t){const L=TR.filter(x=>(t.trIds||[]).includes(x.id));
+  if(L.some(x=>x.statut==='livre')){toast('Impossible : une livraison est déjà faite par un chauffeur');return}
+  if(L.length&&!confirm(`Remettre à faire ? ${L.length>1?'Les '+L.length+' livraisons créées dans Attribution seront supprimées':'La livraison créée dans Attribution sera supprimée'}.`))return;
+  for(const x of L){await tdel(x.id);stockSync({...x,stockId:''},x)}
+  const lieu=t.moins&&OP.find(x=>x.id===t.lieuId);if(lieu&&lieu.nb!==''&&lieu.nb!=null)opPut({...lieu,nb:String(num(lieu.nb)+t.moins)});
+  opPut({...t,moins:0,lieuId:'',fait:'',par:'',transporteur:'',trIds:[],dep:t.auto?null:t.dep||null,auto:false})}
 function opDrawMap({deps,rows}){if(!window.L){$('#opMap').innerHTML='<p class="empty">La carte ne peut pas se charger ici.</p>';return}
   if(!opmap){opmap=L.map('opMap',{zoomSnap:.5,maxZoom:18}).setView([48.75,-0.57],8);opmap.attributionControl.setPrefix(false);L.tileLayer(PLAN,{maxZoom:18,attribution:'Plan © IGN'}).addTo(opmap);oplayer=L.featureGroup().addTo(opmap)}
   oplayer.clearLayers();const LB=[...new Set([...deps.map(d=>opS(d.p)),...rows.map(r=>opS(r.d))])],col=l=>['#2f6690','#b23a1e','#5a8f29','#8e5bb5','#e07a1f','#6b604a'][LB.indexOf(l)%6];
@@ -2255,7 +2307,7 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
     const tel=String(t.fourTel||'').split(/\s*[\/;,]\s*|\s+ou\s+/)[0].replace(/[^\d+]/g,'');
     const ti=catOf(t)==='tiers';
     const typ=ti?(t.marchandise||'Marchandise')+(t.quantite?' · '+t.quantite:''):t.produit==='paille'?'Paille'+(t.type?' '+t.type:''):'Compost'+(t.type&&t.type!=='compost'?' · '+t.type:'');
-    const g1=ti?tMap(null,null,t.lieuC):go1,g2=ti?tMap(null,null,t.lieuL):go2;
+    const g1=ti?tMap(tiPt(t,'C').lat,tiPt(t,'C').lon,t.lieuC):go1,g2=ti?tMap(tiPt(t,'L').lat,tiPt(t,'L').lon,t.lieuL):go2;
     return `<article class="tc" style="--c:${catOf(t)==='tiers'?'#2f6690':t.produit==='paille'?'#78843c':'#6b4f2a'}" data-id="${esc(t.id)}">
       <div class="thd"><b>${esc(tDay(t.date))}${late?' <span style="color:#b23a1e">· en retard</span>':''}</b><span class="tbad ${done?'ok':'todo'}">${done?'✓ Livrée':'À faire'}</span></div>
       <div class="mt"><strong>${esc(typ)}</strong>${tBoss()||tChSel!==tMe()?`<span>🚚 ${esc(t.chauffeurNom||tChNom(t.chauffeur))}</span>`:''}</div>
@@ -2265,6 +2317,7 @@ function drawT(){if(!$('#tL'))return;try{drawTD();drawTA()}catch(e){console.warn
       ${t.consignes?`<div class="cons">${esc(t.consignes)}</div>`:''}
       ${done?`<div class="mt"><span><strong>${fr(num(t.poids),2)} t</strong></span>${!ti&&t.produit==='paille'?`<span><strong>${fr(num(t.bottes),0)}</strong> bottes</span>`:''}<span>${(L=>{const c=L.filter((x,i)=>docOf(x,i)==='cmr').length,p=L.length-c;return (c?'📄 '+c+' CMR':'<span style="color:#b23a1e">sans CMR</span>')+(p?' + '+p+' pesée'+(p>1?'s':''):'')})(t.cmr||[])}</span></div>`:''}
       <div style="display:flex;gap:6px"><button type="button" class="btn ${done?'':'p'} to" style="min-height:44px;flex:1">${done?'Voir / modifier':'Remplir la livraison'}</button>${(t.cmr||[]).some(c=>c.path)?`<button type="button" class="btn dl" style="min-height:44px" title="Télécharger les pièces jointes" aria-label="Télécharger les pièces jointes">⬇ PJ</button>`:''}</div></article>`}).join(''):`<div class="empty" style="grid-column:1/-1">${tSt==='ok'?'Aucune livraison faite pour l\'instant.':'Aucune livraison à faire 👍'}</div>`;
+  if(location.hash==='#t-optim')drawOP();
   $('#tL').querySelectorAll('.tc').forEach(c=>{c.querySelector('.to').onclick=()=>openT(c.dataset.id);c.querySelectorAll('.tgo').forEach(b=>b.onclick=()=>openIT(TR.find(x=>x.id===c.dataset.id),b.dataset.k));const d=c.querySelector('.dl');if(d)d.onclick=()=>tDlAll(TR.find(x=>x.id===c.dataset.id))})}
 $('#tChauf').onchange=e=>{tChSel=e.target.value;drawT()};$('#tSai').onchange=e=>{tSai=e.target.value;drawT()};
 /* tableau de bord transport */
@@ -2417,6 +2470,7 @@ async function saveT(finish){const fm=$('#fT'),old=TR.find(x=>x.id===tEdit),id=t
   if(old&&old.chauffeur!==o.chauffeur)o.envoye='';
   if(ti){}
   else if(String(four).startsWith('st:')&&STK.find(x=>'st:'+x.id===four)){const x=STK.find(y=>'st:'+y.id===four);Object.assign(o,{fourId:four,fourNom:x.nom,fourCom:x.commune||'',fourAdr:x.adresse||'',fourTel:'',fourLat:x.lat??'',fourLon:x.lon??''})}
+  else if(four==='_autre'&&old&&!old.fourId&&old.fourNom===fm.fourAutre.value.trim()){}
   else if(four==='_autre'){Object.assign(o,{fourId:'',fourNom:fm.fourAutre.value.trim(),fourCom:'',fourAdr:'',fourTel:'',fourLat:'',fourLon:''})}
   else if(lieu){Object.assign(o,{fourId:lieu.id,fourNom:lieu.nom,fourCom:lieu.commune||'',fourAdr:lieu.adresse||'',fourTel:lieu.tel||'',fourLat:lieu.lat??'',fourLon:lieu.lon??''})}
   else if(!four){Object.assign(o,{fourId:'',fourNom:''})}

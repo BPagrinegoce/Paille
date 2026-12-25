@@ -581,6 +581,7 @@ dialog form{padding:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1f
 dialog h3{font-size:28px;grid-column:1/-1}
 dialog label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
 dialog .w{grid-column:1/-1}
+dialog .navb{display:flex;align-items:center;justify-content:center;min-height:52px;font-size:18px;text-decoration:none}
 dialog .act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:6px}
 dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;z-index:2000}
@@ -1008,6 +1009,12 @@ dialog .act .del{margin-right:auto;border-color:var(--red);color:var(--red)}
   <label class="w opTr">Note<input name="note" placeholder="facultatif"></label>
   <p class="w note" id="opErr" role="alert" style="color:light-dark(#b23a1e,#ff9b80);font-weight:600;margin:0" hidden></p>
   <div class="act"><button type="button" class="btn del" id="delOP">Supprimer</button><button type="button" class="btn" id="cancelOP">Annuler</button><button class="btn p" id="okOP">Enregistrer</button></div>
+</form></dialog>
+<dialog id="dNav" style="width:min(340px,92vw)" aria-labelledby="dNavT"><form method="dialog">
+  <h3 id="dNavT" style="font-size:24px">Ouvrir l'itinéraire avec</h3>
+  <a class="btn p w navb" id="navW" target="_blank" rel="noopener">Waze</a>
+  <a class="btn p w navb" id="navG" target="_blank" rel="noopener">Google Maps</a>
+  <div class="act"><button type="button" class="btn" id="cancelNav">Annuler</button></div>
 </form></dialog>
 <dialog id="dPw"><form method="dialog" id="fPw">
   <h3>Choisis ton mot de passe</h3>
@@ -2377,6 +2384,17 @@ async function fcMandat(f){await loadPDF();const d=new window.jspdf.jsPDF({unit:
    ['6. Durée','Ce mandat prend effet à sa signature, pour une durée indéterminée. Chacun peut y mettre fin par écrit, avec un préavis d\'un mois.']].forEach(([a,b])=>{P(a,{b:1,g:.5});P(b,{s:10.5,g:3.5})});
   y+=4;P('Fait en deux exemplaires, à ............................................ le ..............................',{g:9});d.setFont('helvetica','bold');d.text('Le fournisseur',20,y);d.text('L\'acheteur',115,y);d.setFont('helvetica','normal');d.setFontSize(9);d.text('Nom et signature',20,y+5);d.text('Nom et signature',115,y+5);return d.output('blob')}
 Object.assign(HD,{factures:{q:'la facture',L:{numero:'Numéro',date:'Date',echeance:'Échéance',envoyeLe:'Envoyée le',accepteLe:'Acceptée le',payeLe:'Payée le',notes:'Note'},v:{date:v=>fmtD(v),echeance:v=>fmtD(v),envoyeLe:v=>fmtD(v),payeLe:v=>fmtD(v)},geo:[]},facture_reglages:{q:'les réglages',L:{nom:'Nom',siret:'SIRET',iban:'IBAN',tvaDef:'TVA habituelle',delai:'Délai (jours)'},v:{},geo:[]}});
+
+/* ---------- itinéraire : choix Waze ou Google Maps ----------
+   Tous les liens d'itinéraire passent ici, sauf le trajet camion calculé (#itOpen) :
+   Waze ne prend pas les étapes qui font éviter les ponts bas. */
+const wazeOf=u=>{const d=new URL(u).searchParams.get('destination')||'';
+  return 'https://waze.com/ul?'+(/^-?[\d.]+,-?[\d.]+$/.test(d)?'ll=':'q=')+encodeURIComponent(d)+'&navigate=yes'};
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="https://www.google.com/maps/dir/"]');
+  if(!a||a.id==='itOpen'||a.id==='navG')return;
+  e.preventDefault();e.stopPropagation();$('#navG').href=a.href;$('#navW').href=wazeOf(a.href);$('#dNav').showModal()},true);
+$('#navW').onclick=$('#navG').onclick=()=>setTimeout(()=>$('#dNav').close(),0);
+$('#cancelNav').onclick=()=>$('#dNav').close();
 
 /* ---------- démarrage : base Supabase ---------- */
 route();initMap();render();
